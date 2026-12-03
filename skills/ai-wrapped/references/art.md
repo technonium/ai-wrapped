@@ -35,6 +35,9 @@ Every required key ends with a file or a reason in `WORK/art/manifest.json`:
 - `method`: `host-tool`, `codex-cli`, `antigravity-cli`, `gemini-cli`, `stock`, `drawn` or `library`.
 - Only `gen_art.py` writes it (`--record`, `--stylize`, or a Codex CLI run). Never edit it by hand.
 - `build.py` reads it, so `profile.json → art` needs nothing. Add a key there only to override a picture.
+- Describe each finished custom illustration in `profile.json → art_alt`, using the same art key. Write one short
+  phrase about what someone can see, such as `"proj-1": "A paper boat sailing across graph paper"`. These descriptions
+  are public deck copy. Leave image prompts, private names and file paths out.
 - `check.py` fails when a required key has neither a file nor a reason. The receipt shows the user "custom pictures
   n/m" with the method. A failed job records nothing and prints `FAILED: KEY`; never move on as if it worked.
 

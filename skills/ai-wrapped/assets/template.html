@@ -25,6 +25,12 @@ svg.defs{position:absolute;width:0;height:0}
 .bar{position:absolute;z-index:30;left:5cqw;right:5cqw;bottom:5cqw;display:flex;gap:.5cqw}
 .bar i{flex:1;height:.55cqw;border-radius:1cqw;background:rgb(242 239 232 / .22);overflow:hidden}
 .bar i b{display:block;height:100%;width:0;background:var(--ink)}
+.card-nav{position:absolute;z-index:41;bottom:0;left:5cqw;right:5cqw;display:flex;justify-content:space-between;pointer-events:none}
+.card-nav button{pointer-events:auto;opacity:0;min-height:2.75rem;padding:.35em .8em;border:1px solid currentColor;border-radius:.4em;background:#141414;color:var(--ink);font:inherit}
+.card-nav button:hover,.card-nav button:focus-visible{opacity:1}
+html.film .card-nav{display:none}
+.a11y-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+:where(.slide h1,.slide h2){margin:0;font:inherit}
 
 /* slides */
 .slide{position:absolute;inset:0;z-index:10;padding:16cqw 7cqw 17cqw;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3.2cqw;
@@ -68,6 +74,8 @@ data.ct{font:inherit;color:inherit}
 .cv{display:block;width:100%;height:100%;object-fit:cover}
 .art{position:relative;overflow:hidden;border-radius:1.4cqw;background:#141414;box-shadow:0 2cqw 6cqw rgb(0 0 0 / .45)}
 .art .cv{transform:scale(var(--z,1)) translate(var(--tx,0),var(--ty,0))}
+.art:has(>.cv:focus-visible),div:has(>.mobj:focus-visible){outline:2px solid #fff;outline-offset:2px}
+.cv:focus-visible,.mobj:focus-visible{outline:none}
 .art b{position:absolute;left:0;right:0;bottom:0;padding:1.4cqw 1.6cqw 1.6cqw;font-size:var(--fs,2.3cqw);font-weight:900;font-stretch:72%;line-height:.95;text-transform:uppercase;text-align:left;color:#fff;text-shadow:0 .3cqw 1.6cqw rgb(0 0 0 / .6);background:linear-gradient(transparent,rgb(0 0 0 / .45))}
 .art.word b{inset:0;display:grid;place-items:center;text-align:center;background:none;font-size:var(--fs,3.2cqw);text-transform:lowercase;font-stretch:100%}
 
@@ -249,7 +257,7 @@ data.ct{font:inherit;color:inherit}
 .pf.pf-p5 .orb{position:absolute;width:6.4cqw;height:6.4cqw;border-radius:1.6cqw;box-shadow:0 .8cqw 2cqw rgb(0 0 0 / .5)}
 .pf.pf-p5 .orb-claude{right:-3.4cqw;top:-1.2cqw;transform:rotate(8deg)}
 .pf.pf-p5 .orb-codex{left:-3.4cqw;bottom:-1.2cqw;transform:rotate(-8deg)}
-.summary h3{margin:0;font-size:6cqw;font-weight:900;font-stretch:118%;line-height:.98;color:var(--ink)}
+.summary h2{margin:0;font-size:6cqw;font-weight:900;font-stretch:118%;line-height:.98;color:var(--ink)}
 .url5{margin-top:4.8cqw;font-size:3.6cqw;font-weight:700;font-stretch:112%;letter-spacing:.02em;color:var(--ink);opacity:.9}
 .summary .site{font-size:2.8cqw;font-weight:600;opacity:.75;margin-top:1.4cqw}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:4cqw;margin-top:4cqw}
@@ -653,6 +661,10 @@ html.film .url5.shown{transition-delay:1.9s}
   <div class="top" id="top"></div>
   <div id="slides"></div>
   <div class="bar" id="bar"></div>
+  <nav class="card-nav" aria-label="Card navigation">
+    <button type="button" id="previous-card" disabled>Previous card</button>
+    <button type="button" id="next-card" disabled>Next card</button>
+  </nav>
 </div>
 <script>
 /* AI Wrapped deck. Data comes from build.py (stats.json + profile.json + art); nothing in here is about one person.
@@ -676,10 +688,21 @@ const monthOf = ym => MN[+String(ym).slice(5, 7) - 1] || '';
 const txt = (s, bold) => { let t = esc(s).replace(/&lt;br\s*\/?&gt;|\n/gi, '<br>');
   return bold ? t.replace(/(\$?\d[\d,.]*(?:\s?(?:%|[KMB]\b|×|x\b))?)/g, '<b>$1</b>') : t; };
 const C = (id, k, bold) => { const v = (CP[id] || {})[k]; return v == null || v === '' ? '' : txt(v, bold); };
+const ART_ALT = D.art_alt || {};
+const HOUSE_ALT = {
+  flag: 'A flag whipping in the wind', die: 'Two dice tumbling through the air',
+  heartbreak: 'A glass heart split down the middle', taximeter: 'A glowing taxi meter',
+  fistbump: 'Two hands meeting in a fist bump', whew: 'A robot lying beside a glowing laptop and a mug',
+  cash: 'A banded stack of bills with loose bills lifting off', cash_stack: 'A banded stack of bills',
+  money: 'A calculator surrounded by coins and receipts', pricetag: 'A blank price tag hanging from a string',
+  flame: 'A bright flame with rising sparks',
+};
+const artAlt = (key, fallback = 'Illustration for this card') => Object.hasOwn(ART_ALT, key) ? ART_ALT[key] || fallback : Object.hasOwn(HOUSE_ALT, key) ? HOUSE_ALT[key] : fallback;
+const artAttrs = alt => `alt="${esc(alt)}"${alt ? ' tabindex="0"' : ''}`;
 const MASK = {cash: 'radial-gradient(closest-side,#000 90%,transparent)'};   /* objects that reach the corners: wider fade so nothing looks clipped */
 const ZOOM = {die: 20, heartbreak: 6, taximeter: 8, flag: 0, fistbump: 0};   /* crop in on small subjects */
 /* the fade-in animates `filter`, so it lives on a wrapper and the gradient map stays on the image */
-const obj = (k, w, b = '', pal = 'violet') => CV[k] ? `<div ${b !== '' ? `data-in="${b}"` : ''}><img class="mobj" src="${CV[k]}" alt="" style="width:${w};height:${w};object-view-box:inset(${ZOOM[k] || 0}%);${MASK[k] ? `-webkit-mask:${MASK[k]};mask:${MASK[k]};` : ''}filter:${k === 'flag' ? 'brightness(2.6) ' : ''}url(#gm-${pal})"></div>` : '';
+const obj = (k, w, b = '', pal = 'violet', fallback) => CV[k] ? `<div ${b !== '' ? `data-in="${b}"` : ''}><img class="mobj" src="${CV[k]}" ${artAttrs(artAlt(k, fallback))} style="width:${w};height:${w};object-view-box:inset(${ZOOM[k] || 0}%);${MASK[k] ? `-webkit-mask:${MASK[k]};mask:${MASK[k]};` : ''}filter:${k === 'flag' ? 'brightness(2.6) ' : ''}url(#gm-${pal})"></div>` : '';
 
 /* tools: only the ones with prompts take part in charts; colours come from assets/palettes.json via build.py */
 const TOOLS = D.tools || [], TL = TOOLS.filter(t => t.prompts > 0);
@@ -708,13 +731,13 @@ document.getElementById('defs').innerHTML = Object.entries(PAL).map(([k, c]) => 
   return `<filter id="gm-${k}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/>
     <feComponentTransfer><feFuncR type="table" tableValues="${ch(0)}"/><feFuncG type="table" tableValues="${ch(1)}"/><feFuncB type="table" tableValues="${ch(2)}"/></feComponentTransfer></filter>`;
 }).join('');
-const art = (key, pal, label = '', cls = '', style = '') => `<div class="art ${cls}" style="${style}">${CV[key] ? `<img class="cv" src="${CV[key]}" alt="" style="filter:url(#gm-${pal})">` : ''}${label ? `<b>${label}</b>` : ''}</div>`;
+const art = (key, pal, label = '', cls = '', style = '', alt = '') => `<div class="art ${cls}" style="${style}">${CV[key] ? `<img class="cv" src="${CV[key]}" ${artAttrs(alt)} style="filter:url(#gm-${pal})">` : ''}${label ? `<b>${label}</b>` : ''}</div>`;
 /* abstract tile: a deep zoom into one of the house objects, recoloured, so it reads as texture, not as a picture */
 const LIB = ['die', 'flag', 'heartbreak', 'taximeter', 'cash', 'fistbump', 'money', 'pricetag', 'flame', 'whew'].filter(k => CV[k]);
 const zoomStyle = i => `--z:${2.4 + (i % 3) * .5};--tx:${(i * 13 % 20) - 10}%;--ty:${(i * 7 % 16) - 8}%`;
 const wordArt = (w, i, pal) => art(LIB[i % (LIB.length || 1)], pal, esc(w), 'word', `${zoomStyle(i)};--fs:${w.length > 7 ? 2.6 : 3.4}cqw`);
 /* per-slot art: the user's own picture (proj-1, topic-2 …) or an abstract house tile */
-const slotArt = (key, i, pal, label = '', style = '') => CV[key] ? art(key, pal, label, '', style) : art(LIB[i % (LIB.length || 1)], pal, label, '', `${zoomStyle(i)};${style}`);
+const slotArt = (key, i, pal, label = '', style = '', fallback = '') => CV[key] ? art(key, pal, label, '', style, fallback ? artAlt(key, fallback) : '') : art(LIB[i % (LIB.length || 1)], pal, label, '', `${zoomStyle(i)};${style}`);
 
 /* ---------- components ---------- */
 const shade = (hex, k) => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), to = k < 0 ? 0 : 255, a = Math.abs(k);
@@ -734,7 +757,12 @@ function monthBars() {
   const tot = r => r.v.reduce((a, b) => a + b, 0), mx = Math.max(1, ...rows.map(tot));
   const first = rows.findIndex(r => tot(r) > 0), peak = rows.reduce((a, r, i) => tot(r) > tot(rows[a]) ? i : a, 0);
   const sw = D.switch ? rows.findIndex(r => r.l === D.switch.label) : -1, part = D.partial_month && D.partial_month.label;
-  return `<div class="mb" data-in="1">${rows.map((r, i) => { const t = tot(r), h = t / mx * 86;
+  const table = `<table class="a11y-only">
+    <caption>Monthly activity by AI tool in ${esc(D.year)}</caption>
+    <thead><tr><th scope="col">Month</th>${CH.map(t => `<th scope="col">${esc(t.label)}</th>`).join('')}<th scope="col">Total</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><th scope="row">${esc(MON[r.l] || r.l)} ${esc(D.year)}${r.l === part ? ' (partial)' : ''}</th>
+      ${r.v.map(v => `<td>${fmt(v)}</td>`).join('')}<td>${fmt(tot(r))}</td></tr>`).join('')}</tbody></table>`;
+  return `${table}<div class="mb" data-in="1" aria-hidden="true">${rows.map((r, i) => { const t = tot(r), h = t / mx * 86;
     const lab = i === first || i === peak ? `<div class="v" style="--h:${h}%">${fmt(t)}</div>` : '';
     return `<div class="col">${lab}<div class="stk" style="--h:${Math.max(1.2, h)}%;--d:${.1 + i * .1}s;background:${stackBg(r.v, t || 1)}"></div><div class="l">${r.l}${r.l === part ? '*' : ''}</div></div>`; }).join('')}
     ${sw >= 0 ? `<div class="tick" style="left:${(sw + .85) / rows.length * 100}%"><span>switched sides</span></div>` : ''}</div>`;
@@ -791,7 +819,7 @@ function coverChips() {
 function cover() {
   const c = {rib: 'ember', fi: '#141414', st: '#FFD9BD', gl: '#FF6A2C'};
   return `<div class="cv4 full keep"><div class="band4" data-in="1">${liquid(c.rib)}</div>
-    <div class="topb tt5 wd" data-in="0"><div class="nm">${C('cover', 'kicker') || (OWNER ? OWNER + '’s' : 'Your')}</div><div class="aw">AI Wrapped</div><div class="sub4 gap-m${coverN() > 3 ? ' many' : ''}">${coverChips()}</div></div>
+    <div class="topb tt5 wd" data-in="0"><div class="nm">${C('cover', 'kicker') || (OWNER ? OWNER + '’s' : 'Your')}</div><h1 aria-label="AI Wrapped ${esc(D.year)}" class="aw">AI Wrapped</h1><div class="sub4 gap-m${coverN() > 3 ? ' many' : ''}">${coverChips()}</div></div>
     <div class="yr5" data-in="1" data-t="${D.year}" style="--fi:${c.fi};--st:${c.st};--gl:${c.gl}">${D.year}</div></div>`;
 }
 function waveform() {
@@ -865,9 +893,9 @@ function beatsOf(groups, step = [0, 1400, 3000, 4800, 6400]) {
 function bigCard(o) {
   const n = o.n == null ? '' : `<div class="num ${o.size || 'n1'}" style="${o.numStyle || ''}">${o.pre || ''}${ct(o.n, o.f)}${o.post || ''}</div>`;
   return beatsOf([
-    `<div data-in="?">${o.kicker ? `<div class="x h3" style="margin-bottom:${n ? '3cqw' : '0'}">${o.kicker}</div>` : ''}${n}${o.unit ? `<div class="x h3" style="margin-top:2.4cqw">${o.unit}</div>` : ''}</div>`,
+    `<div data-in="?">${o.kicker ? `<h2 class="x h3" style="margin-bottom:${n ? '3cqw' : '0'}">${o.kicker}</h2>` : ''}${n}${o.unit ? `<div class="x h3" style="margin-top:2.4cqw">${o.unit}</div>` : ''}</div>`,
     o.art || o.extra ? `<div data-in="?" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:3.2cqw">${o.art || ''}${o.extra || ''}</div>` : '',
-    o.head ? `<div data-in="?" class="sub">${o.head}</div>` : '',
+    o.head ? `<${o.kicker ? 'div' : 'h2'} data-in="?" class="sub">${o.head}</${o.kicker ? 'div' : 'h2'}>` : '',
     o.sub ? `<div data-in="?" class="sub">${o.sub}</div>` : '',
     o.note ? `<div data-in="?" class="fine">${o.note}</div>` : '']);
 }
@@ -878,7 +906,7 @@ function listCard(o) {
   const rows = o.rows.slice(0, 5);
   return {list: true, beats: [0, ...rows.map((_, i) => 700 + i * 500)], html: `
   <div class="list" data-in="0">
-    <div class="hd"><div class="x h2">${o.title}</div>${o.cap ? `<div class="cap" style="margin-top:1.6cqw">${o.cap}</div>` : ''}</div>
+    <div class="hd"><h2 class="x h2">${o.title}</h2>${o.cap ? `<div class="cap" style="margin-top:1.6cqw">${o.cap}</div>` : ''}</div>
     ${rows.map((r, i) => `<div class="row" data-in="${i + 1}"><span class="i">${i + 1}</span>${r.art || `<div class="art" style="background:${r.col || 'var(--tint)'};opacity:.85"></div>`}<span class="t"${r.tcol ? ` style="color:${r.tcol}"` : ''}>${r.t}${r.s ? `<span class="s">${r.s}</span>` : ''}</span>${r.c != null ? `<span class="c">${r.c}</span>` : ''}</div>`).join('')}
   </div>`};
 }
@@ -907,7 +935,7 @@ const CARDS = {
   const when = D.coverage && D.coverage.partial ? `since ${MON[monthOf(D.coverage.first_day)]}` : 'this year';
   return {f: 1, pal: 'infrared', tint: '#CDEB6E', ms: 7800, beats: [0, 1100, 2700, 5000], html: `
   <div class="stack">
-    <div data-in="0" data-out="2"><div class="x h1">You prompted a lot ${when}</div><div class="sub" data-in="1" style="margin:3cqw auto 0">${who}</div></div>
+    <div data-in="0" data-out="2"><h2 class="x h1">You prompted a lot ${when}</h2><div class="sub" data-in="1" style="margin:3cqw auto 0">${who}</div></div>
     <div data-in="2" data-out="3"><div class="x h3">Good job</div><div class="num n1" style="margin:4cqw 0 3cqw">${ct(T.hours)}</div><div class="x h3">hours together</div></div>
     <div data-in="3"><div class="x h3">${C('tally', 'kicker') || 'Bravo'}</div><div class="num n2" style="margin:4cqw 0 3cqw">${ct(T.prompts)}</div><div class="x h3">prompts</div>
       <div class="sub" style="margin:4cqw auto 0">${C('tally', 'sub', 1) || `in <b>${fmt(T.sessions)}</b> conversations on <b>${fmt(T.days)}</b> different days.`}</div>
@@ -917,7 +945,7 @@ const CARDS = {
  arc: () => { const rows = D.months.map(m => [m[0], m.slice(1).reduce((a, b) => a + (b || 0), 0)]).filter(r => r[1] > 0), pk = rows.reduce((a, r) => r[1] > a[1] ? r : a, rows[0] || ['', 0]);
   const def = D.switch ? `Somewhere in ${MON[D.switch.label]}, you caught feelings.` : rows.length ? `${MON[rows[0][0]]}: <b>${fmt(rows[0][1])}</b>. ${MON[pk[0]]}: <b>${fmt(pk[1])}</b>.` : '';
   return {f: 5, pal: 'thermal', tint: '#CDEB6E', ms: 7400, beats: [0, 700, 3800], html: `
-  <div data-in="0" class="x h2">${C('arc', 'headline') || 'Number go up.'}</div>
+  <h2 data-in="0" class="x h2">${C('arc', 'headline') || 'Number go up.'}</h2>
   ${monthBars()}
   ${legend(1)}
   <div data-in="2" class="sub">${C('arc', 'switch_note', 1) || C('arc', 'sub', 1) || def}</div>`}; },
@@ -930,35 +958,35 @@ const CARDS = {
   const def = E ? (part(E[0].pk) !== part(E[1].pk) ? `${tl(E[0])} got your ${part(E[0].pk)}.<br><b>${tl(E[1])} got your ${part(E[1].pk)}.</b>` : `${tl(E[0])} had you at ${hr(E[0].pk)}.<br><b>${tl(E[1])} had you at ${hr(E[1].pk)}.</b>`)
     : D.late && D.late.n ? `<b>${fmt(D.late.n)}</b> prompts between midnight and 5 am.` : '';
   return {f: 0, pal: 'violet', tint: '#FF9AD5', ms: 8400, beats: [0, 1300, 3000, 5200], opt: E ? 'B' : '', html: `
-  <div data-in="0" class="x h2">${title}</div>
+  <h2 data-in="0" class="x h2">${title}</h2>
   <div style="width:100%;margin-top:4cqw">${hourCurve(L)}</div>
   <div data-in="3" class="sub" style="margin-top:2cqw">${C('prime_time', 'sub', 1) || def}</div>`}; },
 
  streak: () => { const s = D.streak, b = D.busiest || {};
   return {f: 1, pal: 'ember', tint: '#FFD36B', ms: 7400, beats: [0, 1000, 4200], html: `
-  <div data-in="0"><div class="x h2" style="margin-bottom:2.4cqw">${C('streak', 'kicker') || 'Your streak'}</div><div class="num n1 strk">${ct(s.days)}${CV.flame ? `<img class="flame" src="${CV.flame}" alt="" style="filter:url(#gm-blaze)">` : ''}</div><div class="x h2" style="margin-top:2cqw">days in a row${s.live ? ',<br>and still going.' : '.'}</div></div>
+  <div data-in="0"><h2 class="x h2" style="margin-bottom:2.4cqw">${C('streak', 'kicker') || 'Your streak'}</h2><div class="num n1 strk">${ct(s.days)}${CV.flame ? `<img class="flame" src="${CV.flame}" alt="" style="filter:url(#gm-blaze)">` : ''}</div><div class="x h2" style="margin-top:2cqw">days in a row${s.live ? ',<br>and still going.' : '.'}</div></div>
   <div class="dots" data-in="1">${Array.from({length: Math.min(s.days, 366)}, (_, i) => `<i class="${s.live && i === s.days - 1 ? 'live' : ''}" style="--d:${(.2 + i * .016).toFixed(2)}s"></i>`).join('')}</div>
   <div data-in="2"><div class="sub">${C('streak', 'headline', 1) || 'Longest relationship you had this year.'}</div>${b.prompts ? `<div class="fine" style="margin-top:2.4cqw">${C('streak', 'note') || `Busiest day: ${b.weekday} ${b.label}, ${fmt(b.prompts)} prompts.`}</div>` : ''}</div>`}; },
 
  /* projects: the wall from the still (when there are more than five), then the top five as a list */
- projects: () => { const row = (p, i) => `<div class="row" data-in="${(WALL ? 3 : 1) + i}"><span class="i">${i + 1}</span>${slotArt('proj-' + p.n, i, PALS[i % 4])}<span class="t">${esc(p.title)}${p.hint ? `<span class="s">${esc(p.hint)}</span>` : ''}${p.span ? `<span class="s" style="opacity:.6">${esc(p.span)}${p.share != null ? ` · ${p.share}% of your ${p.share_of}` : ''}</span>` : ''}</span></div>`;
-  const list = (b) => `<div class="list" data-in="${b}"><div class="hd x h2">${C('projects', 'headline') || `Your top ${TOPK} projects`}</div>${PROJ.slice(0, TOPK).map(row).join('')}</div>`;
+ projects: () => { const row = (p, i) => `<div class="row" data-in="${(WALL ? 3 : 1) + i}"><span class="i">${i + 1}</span>${slotArt('proj-' + p.n, i, PALS[i % 4], '', '', `Cover artwork for ${p.title}`)}<span class="t">${esc(p.title)}${p.hint ? `<span class="s">${esc(p.hint)}</span>` : ''}${p.span ? `<span class="s" style="opacity:.6">${esc(p.span)}${p.share != null ? ` · ${p.share}% of your ${p.share_of}` : ''}</span>` : ''}</span></div>`;
+  const list = (b) => `<div class="list" data-in="${b}"><${WALL ? 'div' : 'h2'} class="hd x h2">${C('projects', 'headline') || `Your top ${TOPK} projects`}</${WALL ? 'div' : 'h2'}>${PROJ.slice(0, TOPK).map(row).join('')}</div>`;
   if (!WALL) return {f: 1, pal: 'infrared', tint: '#FF8A7A', ms: 7400, list: true, beats: [0, ...PROJ.slice(0, TOPK).map((_, i) => 700 + i * 600)], html: list(0)};
   return {f: 1, pal: 'infrared', tint: '#FF8A7A', ms: 10000, fid: 'projects', beats: [0, 700, 3700, 4500, 5100, 5700, 6300, 6900], html: `
   <div class="stack">
-    <div data-in="0" data-out="2" style="width:100%"><div class="x h2" style="margin-bottom:6cqw">${PROJ.length} projects kept you company</div>
-      <div class="wall" data-in="1">${PROJ.slice(0, 16).map((p, i) => slotArt('proj-' + p.n, i, PALS[i % 4], p.named ? esc(p.title) : '', '--fs:2.1cqw')).join('')}</div></div>
+    <div data-in="0" data-out="2" style="width:100%"><h2 class="x h2" style="margin-bottom:6cqw">${PROJ.length} projects kept you company</h2>
+      <div class="wall" data-in="1">${PROJ.slice(0, 16).map((p, i) => slotArt('proj-' + p.n, i, PALS[i % 4], p.named ? esc(p.title) : '', '--fs:2.1cqw', `Cover artwork for ${p.title}`)).join('')}</div></div>
     ${list(2)}
   </div>`}; },
 
  moonlighting: () => { const R = Object.entries(D.topics || {}).filter(r => r[1] >= 10).sort((a, b) => b[1] - a[1]).slice(0, 5);
   return Object.assign(listCard({title: C('moonlighting', 'headline') || 'Your AI also moonlighted as…',
-    rows: R.map((r, i) => ({art: slotArt('topic-' + (i + 1), i + 3, 'ember'), t: esc(r[0])}))}), {f: 2, pal: 'ember', tint: '#FFD36B', ms: 7400}); },
+    rows: R.map((r, i) => ({art: slotArt('topic-' + (i + 1), i + 3, 'ember', '', '', `Illustration for ${r[0]}`), t: esc(r[0])}))}), {f: 2, pal: 'ember', tint: '#FFD36B', ms: 7400}); },
 
  github: () => { const g = ghData(), gh = X.github, half = g.starts[6], a = g.all.slice(0, half).reduce((x, y) => x + y, 0), b = g.all.slice(half).reduce((x, y) => x + y, 0);
   const lm = Math.floor(g.last >= 0 ? MN.findIndex((_, m) => g.starts[m] + g.len[m] > g.last) : 11), ms = g.mo.slice(0, lm + 1), pk = ms.indexOf(Math.max(...ms));
   return {f: 0, pal: 'infrared', tint: '#8FF0A8', ms: 7600, beats: [0, 900, 3600], html: `
-  <div data-in="0" class="x h2">${C('github', 'headline') || (b > a ? 'Your GitHub had a glow up.' : 'Your GitHub year.')}</div>
+  <h2 data-in="0" class="x h2">${C('github', 'headline') || (b > a ? 'Your GitHub had a glow up.' : 'Your GitHub year.')}</h2>
   ${ghGrid(g)}
   <div data-in="1"><div class="num n2">${ct(gh.total)}</div><div class="x h3" style="margin-top:2cqw">contributions</div></div>
   <div data-in="2" class="sub">${MON[MN[0]]}: <b>${fmt(ms[0] || 0)}</b>. ${MON[MN[pk]]}: <b>${fmt(ms[pk] || 0)}</b>.<br>${C('github', 'sub', 1) || 'You gave the agents commit access.'}</div>`}; },
@@ -969,7 +997,7 @@ const CARDS = {
 
  voice: () => { const v = X.voice || {}, fd = SO.voice_full_days;
   return {f: 5, pal: 'thermal', tint: '#B9AEFF', ms: 7600, beats: [0, 1200, 3400], html: `
-  <div data-in="0" class="x h2">${C('voice', 'headline') || (SO.voice_took_over ? `In ${MON[SO.voice_took_over]}, you stopped typing.` : 'You talked to your computer.')}</div>
+  <h2 data-in="0" class="x h2">${C('voice', 'headline') || (SO.voice_took_over ? `In ${MON[SO.voice_took_over]}, you stopped typing.` : 'You talked to your computer.')}</h2>
   ${waveform()}
   <div data-in="1"><div class="num n1">${ct(v.words, 'big')}</div><div class="x h3" style="margin-top:2.4cqw">words spoken to your computer</div></div>
   <div data-in="2" class="sub">${C('voice', 'sub', 1) || (fd >= 1 ? `That's <b>${plural(fd, 'full day')}</b> of talking. No breaks.` : `<b>${fmt(v.wpm)}</b> words a minute, out loud.`)}</div>`}; },
@@ -978,7 +1006,7 @@ const CARDS = {
   if (p.interrupts) ch.push(`<div class="chip"><b>${big(p.interrupts)}</b><span>times you hit stop</span></div>`);
   if (p.rejections) ch.push(`<div class="chip"><b>${fmt(p.rejections)}</b><span>tool calls rejected</span></div>`);
   return {f: 1, pal: COMP[1], tint: COMP[2], ms: 7000, beats: [0, 900, 2700], html: `
-  <div data-in="0" class="x h1">${C('complicated', 'headline') || 'It’s complicated.'}</div>
+  <h2 data-in="0" class="x h1">${C('complicated', 'headline') || 'It’s complicated.'}</h2>
   ${obj(COMP[0], '46cqw', 0, COMP[1])}
   <div data-in="1"><div class="num n1">${ct(p.no)}</div><div class="x h3" style="margin-top:2cqw">prompts that opened with<br>“no” or “don't”</div></div>
   <div data-in="2" style="width:100%">${ch.length ? `<div class="chips">${ch.join('')}</div>` : ''}${C('complicated', 'sub') ? `<div class="sub" style="margin:3.2cqw auto 0">${C('complicated', 'sub', 1)}</div>` : ''}</div>`}; },
@@ -986,7 +1014,7 @@ const CARDS = {
  swear_curve: () => { const sw = D.swears, mostly = D.switch && byKey(D.switch.from_tool) && byKey(D.switch.to_tool);
   const def = SO.angriest_tool && SO.calmest_tool ? `It wasn't you. It was ${esc(SO.angriest_tool)}.<br>With ${esc(SO.calmest_tool)}, you were way calmer.` : '';
   return {f: 5, pal: 'ember', tint: '#FF8A7A', seed: .7, ms: 9000, beats: [0, 700, 3400, 3800, 4200, 4600, 6600], html: `
-  <div data-in="0"><div class="x h2">${C('swear_curve', 'headline') || 'The swear curve'}</div><div class="cap" style="margin-top:1.6cqw">${C('swear_curve', 'kicker') || 'swears per 100 prompts'}</div></div>
+  <div data-in="0"><h2 class="x h2">${C('swear_curve', 'headline') || 'The swear curve'}</h2><div class="cap" style="margin-top:1.6cqw">${C('swear_curve', 'kicker') || 'swears per 100 prompts'}</div></div>
   ${swearLines()}
   ${mostly ? `<div class="lg2" data-in="1" style="margin-top:6cqw;font-size:3cqw"><span style="color:${tcol(byKey(D.switch.from_tool))}">mostly ${esc(byKey(D.switch.from_tool).label)}</span><span style="opacity:.5">→</span><span style="color:${tcol(byKey(D.switch.to_tool))}">mostly ${esc(byKey(D.switch.to_tool).label)}</span></div>` : ''}
   <div class="rk1">${sw.top.slice(0, 3).map((w, i) => `<div data-in="${i + 2}"><span>${i + 1}</span>${esc(w[0])}<em>×${fmt(w[1])}</em></div>`).join('')}<div class="tot" data-in="5"><span>Σ</span>all swears<em>×${fmt(sw.total)}</em></div></div>
@@ -997,7 +1025,7 @@ const CARDS = {
 
  tokens: () => { const t = D.tokens;
   return {f: 2, pal: 'indigo', tint: '#B9AEFF', ms: 9400, beats: [0, 1500, 3800, 6000], html: `
-  <div data-in="0"><div class="x h3">${C('tokens', 'kicker') || 'The meter was running'}</div><div class="num" style="font-size:21cqw;white-space:nowrap;margin:3cqw 0 2cqw">${ct(t.total, 'big')}</div><div class="x h3">tokens</div></div>
+  <div data-in="0"><h2 class="x h3">${C('tokens', 'kicker') || 'The meter was running'}</h2><div class="num" style="font-size:21cqw;white-space:nowrap;margin:3cqw 0 2cqw">${ct(t.total, 'big')}</div><div class="x h3">tokens</div></div>
   ${obj('taximeter', '48cqw', 1, 'indigo')}
   <div data-in="1" class="sub">${C('tokens', 'headline', 1) || `A human reading it non-stop would<br>need <b>${t.read_years} years</b>.`}</div>
   <div data-in="2" class="sub">${C('tokens', 'sub', 1) || `${pct(t.cache_share)}% of it was them re-reading their own notes.`}</div>
@@ -1008,11 +1036,11 @@ const CARDS = {
   const kick = C('api_cost', 'kicker') || (c.at_least ? 'At API prices, that’s at least' : 'At API prices, that’s about');
   const sub = C('api_cost', 'sub', 1) || (c.cache_saved_round > 0 ? `All that re-reading? Caching took<br><b>${usdK(c.cache_saved_round)}</b> off the bill.` : '');
   const note = C('api_cost', 'note', 1);
-  const head = `<div data-in="0"><div class="x h3">${kick}</div><div class="num usd">$${ct(c.total_round)}</div><div class="x h3">worth of tokens</div></div>`;
+  const head = `<div data-in="0"><h2 class="x h3">${kick}</h2><div class="num usd">$${ct(c.total_round)}</div><div class="x h3">worth of tokens</div></div>`;
   const base = {f: 1, pal: 'mint', tint: '#8FF0A8', ms: 9400, beats: [0, 1500, 3800, 6000]};
   const lines = (c.by_model || []).slice(0, 3);
   if (v === 'receipt') return Object.assign(base, {html: `
-  <div data-in="0" class="x h2">If you’d paid API prices</div>
+  <h2 data-in="0" class="x h2">If you’d paid API prices</h2>
   <div data-in="1" class="rcpt"><h4>AI WRAPPED · API BILL</h4><div class="sm">${D.year} · ${big(D.tokens.total)} TOKENS</div>
     ${Object.entries(c.by_tool || {}).sort((a, b) => b[1] - a[1]).map(([k, u]) => `<div class="ln2"><span>${esc((byKey(k) || {label: k}).label)}</span><span>$${fmt(u)}</span></div>`).join('')}
     <hr><div class="ln2 tt"><span>TOTAL</span><span>$${fmt(c.total_round)}</span></div>
@@ -1021,13 +1049,13 @@ const CARDS = {
   <div data-in="2" class="sub">${sub || `${c.at_least ? 'At least. ' : 'Approximately. '}Public list prices, ${esc(c.as_of || '')}.`}</div>
   <div data-in="3" class="sub">${note}</div>`});
   if (v === 'strikethrough') return Object.assign(base, {html: `
-  <div data-in="0"><div class="x h3">${kick}</div><div class="was">$${fmt(c.without_cache_round)}</div></div>
+  <div data-in="0"><h2 class="x h3">${kick}</h2><div class="was">$${fmt(c.without_cache_round)}</div></div>
   <div data-in="1"><div class="num usd" style="margin-top:0">$${ct(c.total_round)}</div><div class="x h3">with caching</div></div>
   <div data-in="2" class="sub">${sub}</div>
   <div data-in="3" class="sub">${note}</div>`});
   if (v === 'by_model') return Object.assign(base, {html: `
   <div class="list" data-in="0">
-    <div class="hd"><div class="x h2">The bill, by model</div><div class="cap" style="margin-top:1.6cqw">at public API prices</div></div>
+    <div class="hd"><h2 class="x h2">The bill, by model</h2><div class="cap" style="margin-top:1.6cqw">at public API prices</div></div>
     ${lines.map((t, i) => `<div class="row" data-in="1"><span class="i">${i + 1}</span><span class="tb"><i class="dot" style="background:${tcol(byKey(t.tool))}"></i></span><span class="t">${esc(t.model)}</span><span class="c">${t.usd >= 1000 ? usdK(t.usd) : '$' + fmt(t.usd)}</span></div>`).join('')}
   </div>
   <div data-in="2" class="sub" style="margin-top:3cqw">${sub || `Plus the rest. ${c.at_least ? 'At least' : 'About'} <b>$${fmt(c.total_round)}</b> in all.`}</div>
@@ -1041,8 +1069,8 @@ const CARDS = {
   words.forEach(w => { const l = lines.at(-1); if (l && (l + ' ' + w).length <= 9) lines[lines.length - 1] = l + ' ' + w; else lines.push(w); });
   const longest = Math.max(4, ...lines.map(l => l.length)), size = Math.min(13, 92 / (longest * .78)).toFixed(1);
   return {f: 0, pal: 'violet', tint: '#FF9AD5', ms: 8400, beats: [0, 1500, 3200, 5400], html: `
-  <div data-in="0" class="x h3">${C('archetype', 'kicker') || 'Your AI personality is…'}</div>
-  ${obj((CP.archetype || {}).art && CV[(CP.archetype || {}).art] ? CP.archetype.art : CV.archetype ? 'archetype' : 'fistbump', '50cqw', 1, 'violet')}
+  <h2 data-in="0" class="x h3">${C('archetype', 'kicker') || 'Your AI personality is…'}</h2>
+  ${obj((CP.archetype || {}).art && CV[(CP.archetype || {}).art] ? CP.archetype.art : CV.archetype ? 'archetype' : 'fistbump', '50cqw', 1, 'violet', 'Your AI personality illustration')}
   <div data-in="1" class="x" style="font-size:${size}cqw;line-height:.9">${lines.map(esc).join('<br>')}</div>
   <div data-in="2" class="sub">${txt(ARCH.line || '', 1)}</div>`}; },
 
@@ -1050,20 +1078,20 @@ const CARDS = {
   const tiles = Object.entries(a.by || {}).filter(([k, v]) => v > 0).sort((x, y) => y[1] - x[1]).slice(0, a.ssh ? 3 : 4).map(([k, v]) => [...(LBL[k] || ['•', k]), v]);
   if (a.ssh) tiles.push(['ssh', 'ssh logins. You live on a server.', a.ssh]);
   return {f: 0, pal: 'thermal', tint: '#CDEB6E', ms: 7800, beats: [0, 1300, 3000], html: `
-  <div data-in="0"><div class="x h3">${C('agents', 'kicker') || 'Meanwhile, the agents did the work'}</div><div class="num n2" style="margin:3cqw 0 2cqw">${ct(a.calls)}</div><div class="x h3">tool calls</div></div>
+  <div data-in="0"><h2 class="x h3">${C('agents', 'kicker') || 'Meanwhile, the agents did the work'}</h2><div class="num n2" style="margin:3cqw 0 2cqw">${ct(a.calls)}</div><div class="x h3">tool calls</div></div>
   <div class="tiles" data-in="1">${tiles.map(t => `<div class="tl"><i>${esc(t[0])}</i><b>${big(t[2])}</b><span>${esc(t[1])}</span></div>`).join('')}</div>
   <div data-in="2" class="sub">${C('agents', 'headline', 1) || 'You typed the vibes. They did the typing.'}</div>`}; },
 
  orchestrator: () => { const a = D.agents, n = a.subagents >= 20 ? a.subagents : a.asked_you, what = a.subagents >= 20 ? 'sub-agents' : 'questions they asked you';
   return {f: 1, pal: 'violet', tint: '#FF9AD5', ms: 8400, beats: [0, 800, 3600, 5600], html: `
-  <div data-in="0" class="x h2">${C('orchestrator', 'headline') || 'You got promoted.'}</div>
+  <h2 data-in="0" class="x h2">${C('orchestrator', 'headline') || 'You got promoted.'}</h2>
   <div data-in="1"><div class="num n1">${ct(n)}</div><div class="x h3" style="margin:2cqw 0 4cqw">${what}</div>${a.subagents >= 20 ? `<div class="boss2">${D.portrait ? `<img src="${D.portrait}" alt="">` : '<i class="dot" style="background:var(--tint)"></i>'}reporting to you</div>` : ''}</div>
   <div data-in="2" class="sub">${a.subagents >= 20 && a.asked_you ? `Sent on errands. They asked <i>you</i> <b>${fmt(a.asked_you)}</b> questions.` : ''}</div>
   <div data-in="3" class="sub">${C('orchestrator', 'sub', 1) || 'You didn’t vibe code. You vibe-managed a swarm.'}</div>`}; },
 
  time_machine: () => { const m = D.months.map(r => [r[0], r.slice(1).reduce((a, b) => a + (b || 0), 0)]), f = m.find(r => r[0] === monthOf(D.first_month)) || m.find(r => r[1] > 0) || ['', 0], p = m.find(r => r[0] === monthOf(D.peak_month)) || f;
   return {f: 4, pal: 'thermal', tint: '#B9AEFF', ms: 7400, beats: [0, 1200, 3100], html: `
-  <div data-in="0"><div class="cap">${C('time_machine', 'kicker') || 'your first message'}</div><div class="x h2" style="margin-top:1.6cqw">${esc(D.first_day || '')}</div></div>
+  <div data-in="0"><h2 class="cap">${C('time_machine', 'kicker') || 'your first message'}</h2><div class="x h2" style="margin-top:1.6cqw">${esc(D.first_day || '')}</div></div>
   <div data-in="1" style="display:flex;justify-content:center;gap:7cqw;align-items:flex-end">
     <div><div class="num n3">${ct(f[1])}</div><div class="cap" style="margin-top:1.4cqw">${MON[f[0]] || ''}</div></div>
     <div class="x h1" style="opacity:.5">→</div>
@@ -1073,7 +1101,7 @@ const CARDS = {
  letter: () => { const t = topTool() || {label: 'Your agent'}, body = String((CP.letter || {}).body || C('letter', 'headline') || '').split(/\n+/).filter(Boolean);
   return {f: 1, pal: 'ember', tint: '#FFC07A', ms: 9400, beats: [0, 1400], html: `
   <div data-in="0" class="chat">
-    <div class="chd"><i class="dot" style="background:${tcol(t)}"></i>${esc(t.label)}</div>
+    <h2 class="chd" aria-label="A letter from ${esc(t.label)}"><i class="dot" style="background:${tcol(t)}"></i>${esc(t.label)}</h2>
     <div class="ub">${C('letter', 'kicker') || 'say something nice'}</div>
     <div class="cm" data-in="1"><i class="dot big" style="background:${tcol(t)}"></i><div>${body.map(p => `<p>${txt(p)}</p>`).join('')}</div></div>
     <div class="inp">Reply to ${esc(t.label)}…</div>
@@ -1118,8 +1146,8 @@ const CARDS = {
     rows: rows.map(t => ({t: esc(t.meant), s: (t.typos || []).slice(0, 3).map(esc).join(' · '), c: `×${fmt(t.count)}`}))}), {f: 2, pal: 'thermal', tint: '#B9AEFF', ms: 7400}); },
 
  whew: () => ({f: 1, pal: 'violet', tint: '#F2EFE8', ms: 5600, beats: [0, 1700], safe: .4, html: `
-  <div data-in="0">${art('whew', 'violet', '', 'hero')}</div>
-  <div data-in="0" class="x h1">${C('whew', 'headline') || 'Whew, what a year.'}</div>
+  <div data-in="0">${art('whew', 'violet', '', 'hero', '', artAlt('whew', 'Closing illustration'))}</div>
+  <h2 data-in="0" class="x h1">${C('whew', 'headline') || 'Whew, what a year.'}</h2>
   <div data-in="1" class="sub">${C('whew', 'sub', 1) || 'Now go touch grass. After one more prompt.'}</div>`}),
 
  summary: () => { const v = X.voice || {}, tk = D.tokens || {}, named = PROJ.slice(0, TOPK).filter(p => p.named), H = HITS.slice(0, 5);
@@ -1136,7 +1164,7 @@ const CARDS = {
     col('Top hits', H.map((h, i) => `<li><em>${i + 1}</em>${wordArt('', i + 5, PALS[(i + 1) % 4])}<span>“${esc(h[0])}”</span></li>`))].filter(Boolean);
   return {f: 1, pal: 'violet', tint: '#F2EFE8', ms: 7000, beats: [0], safe: .5, html: `
   <div class="summary" data-in="0">
-    <div class="who">${D.portrait ? `<div class="pf pf-p1"><img class="me" src="${D.portrait}" alt=""></div>` : ''}<div><div class="cap" style="opacity:.6">AI Wrapped ${D.year}</div><h3>${OWNER || 'Your year in AI'}</h3></div></div>
+    <div class="who">${D.portrait ? `<div class="pf pf-p1"><img class="me" src="${D.portrait}" alt=""></div>` : ''}<div><div class="cap" style="opacity:.6">AI Wrapped ${D.year}</div><h2 aria-label="${OWNER ? OWNER + '’s year in review' : 'Your year in AI'}">${OWNER || 'Your year in AI'}</h2></div></div>
     ${cols.length ? `<div class="cols"${cols.length === 1 ? ' style="grid-template-columns:1fr"' : ''}>${cols.join('')}</div>` : ''}
     <div class="kv">${kv.filter(Boolean).map(r => `<div><span>${r[0]}</span><b>${r[1]}</b>${r[2] ? `<em>${r[2]}</em>` : ''}</div>`).join('')}</div>
   </div>
@@ -1154,12 +1182,12 @@ function wildcard(w, k) {
   const artKey = w.art && CV[w.art] ? w.art : '';
   switch (w.primitive) {
     case 'ranked_list': return Object.assign(listCard({title: head || kick, cap: head ? kick : '', rows: pairs.slice(0, 5).map((p, i) => ({art: wordArt('', i + 2, PALS[i % 4]), t: esc(p[0]), c: fmt(p[1])}))}), base);
-    case 'curve': return Object.assign(beatsOf([`<div data-in="?" class="x h2">${head || kick}</div>`, pairs.length > 1 ? lineChart(pairs.slice(0, 24), {beat: '?'}) : '', sub ? `<div data-in="?" class="sub">${sub}</div>` : '']), base);
+    case 'curve': return Object.assign(beatsOf([`<h2 data-in="?" class="x h2">${head || kick}</h2>`, pairs.length > 1 ? lineChart(pairs.slice(0, 24), {beat: '?'}) : '', sub ? `<div data-in="?" class="sub">${sub}</div>` : '']), base);
     case 'dot_grid': return Object.assign(beatsOf([
-      `<div data-in="?">${kick ? `<div class="x h2" style="margin-bottom:2.4cqw">${kick}</div>` : ''}${num != null ? `<div class="num n1">${ct(num)}</div>` : ''}${w.unit ? `<div class="x h3" style="margin-top:2cqw">${esc(w.unit)}</div>` : ''}</div>`,
+      `<div data-in="?">${kick ? `<h2 class="x h2" style="margin-bottom:2.4cqw">${kick}</h2>` : ''}${num != null ? `<div class="num n1">${ct(num)}</div>` : ''}${w.unit ? `<div class="x h3" style="margin-top:2cqw">${esc(w.unit)}</div>` : ''}</div>`,
       num ? `<div class="dots" data-in="?">${Array.from({length: Math.min(num, 366)}, (_, i) => `<i style="--d:${(.2 + i * .016).toFixed(2)}s"></i>`).join('')}</div>` : '',
-      head ? `<div data-in="?" class="sub">${head}</div>` : '', sub ? `<div data-in="?" class="sub">${sub}</div>` : '']), base);
-    case 'object': return Object.assign(beatsOf([`<div data-in="?" class="x h1">${head || kick}</div>`, obj(artKey || 'die', '50cqw', '?', pal),
+      head ? `<${kick ? 'div' : 'h2'} data-in="?" class="sub">${head}</${kick ? 'div' : 'h2'}>` : '', sub ? `<div data-in="?" class="sub">${sub}</div>` : '']), base);
+    case 'object': return Object.assign(beatsOf([`<h2 data-in="?" class="x h1">${head || kick}</h2>`, obj(artKey || 'die', '50cqw', '?', pal),
       num != null ? `<div data-in="?"><div class="num n2">${ct(num)}</div>${w.unit ? `<div class="x h3" style="margin-top:2cqw">${esc(w.unit)}</div>` : ''}</div>` : '', sub ? `<div data-in="?" class="sub">${sub}</div>` : '']), base);
     case 'chips': return Object.assign(bigCard({kicker: kick, head, sub, extra: chipsOf(pairs.map((p, i) => [fmt(p[1]), esc((w.labels || [])[i] || p[0])]))}), base);
     default: return Object.assign(bigCard({kicker: kick, n: num ?? 0, unit: esc(w.unit || ''), art: artKey ? obj(artKey, '44cqw', '', pal) : '', head, sub}), base);
@@ -1351,11 +1379,16 @@ const FX = (() => {
 
 /* ---------- story engine ---------- */
 const stage = document.getElementById('stage'), wrap = document.getElementById('slides'), bar = document.getElementById('bar');
+const previousCard = document.getElementById('previous-card'), nextCard = document.getElementById('next-card');
 document.getElementById('top').innerHTML = `<span>${OWNER ? OWNER + '’s' : 'Your'} AI Wrapped</span>`;
 if (D.preview) stage.insertAdjacentHTML('beforeend', '<div id="pn"></div>');   /* preview: card numbers to pick by */
 S.forEach(s => {
   const el = document.createElement('section'); el.className = 'slide'; el.style.setProperty('--tint', s.tint); el.dataset.id = s.id || '';
-  el.innerHTML = s.html; wrap.appendChild(el); bar.insertAdjacentHTML('beforeend', '<i><b></b></i>');
+  el.innerHTML = s.html;
+  el.inert = true;
+  const heading = el.querySelector('h1, h2');
+  if (heading) heading.tabIndex = -1;
+  wrap.appendChild(el); bar.insertAdjacentHTML('beforeend', '<i><b></b></i>');
 });
 const slides = [...wrap.children], segs = [...bar.children];
 if (FILM) filmPlan(slides);
@@ -1422,6 +1455,9 @@ function showBeat(el, b) {
     if (!n) { c._done = 1; countUp(c); }
   });
   el.querySelectorAll(`[data-out="${b}"]`).forEach(n => n.classList.add('gone'));
+  el.querySelectorAll('img[tabindex]').forEach(img => {
+    img.inert = !!img.closest('[data-in]:not(.shown), .gone');
+  });
   const s = S[cur];
   if (s.opt === 'B' && b === 3) el.querySelector('.hl1')?.classList.add('dim');
   if (el.querySelector('.mb') && b === 2) el.querySelector('.mb').classList.add('tickon');
@@ -1433,11 +1469,15 @@ function reset(el) {
   el.querySelectorAll('.shown,.gone,.dim,.tickon,.pgo,.pdim').forEach(n => n.classList.remove('shown', 'gone', 'dim', 'tickon', 'pgo', 'pdim'));
   el.querySelectorAll('data.ct').forEach(c => { cancelAnimationFrame(c._raf); clearTimeout(c._odo); c._done = 0; c.textContent = '0'; });
 }
-function go(i) {
+function go(i, focusTitle = false) {
   i = Math.max(0, Math.min(S.length - 1, i)); if (i === cur) return;
   timers.forEach(clearTimeout); timers = []; clearTimeout(adv);
-  if (cur >= 0) slides[cur].classList.remove('on');
+  if (cur >= 0) { slides[cur].inert = true; slides[cur].classList.remove('on'); }
   cur = i; beat = -1; const el = slides[i]; reset(el); void el.offsetWidth; el.classList.add('on');
+  el.inert = false;
+  previousCard.disabled = i === 0;
+  nextCard.disabled = i === S.length - 1;
+  if (focusTitle) el.querySelector('h1, h2')?.focus({preventScroll: true});
   if (fxAt !== i) FX.set(S[i]); fxAt = i;
   S[i].beats.forEach((t, b) => timers.push(setTimeout(() => showBeat(el, b), t)));
   if (FILM) {   /* half a beat before the cut the content pushes past the camera; the last card fades to black instead */
@@ -1454,17 +1494,25 @@ function progress() {
   b.style.transition = `width ${auto ? S[cur].ms : S[cur].beats.at(-1) + 600}ms linear`; b.style.width = '100%';
   clearTimeout(adv); if (auto && cur < S.length - 1) adv = setTimeout(() => go(cur + 1), S[cur].ms);
 }
-function forward() {
+function forward(focusTitle = false) {
   const s = S[cur];
   if (beat < s.beats.length - 1) { timers.forEach(clearTimeout); timers = []; for (let b = beat + 1; b < s.beats.length; b++) showBeat(slides[cur], b); return; }
-  go(cur + 1);
+  go(cur + 1, focusTitle);
 }
-if (!FILM || params.has('manual')) stage.addEventListener('click', e => { const r = stage.getBoundingClientRect(); (e.clientX - r.left < r.width * .28) ? go(cur - 1) : forward(); });
+previousCard.addEventListener('click', () => go(cur - 1, true));
+nextCard.addEventListener('click', () => go(cur + 1, true));
+if (!FILM || params.has('manual')) stage.addEventListener('click', e => {
+  if (e.target.closest('button')) return;
+  const r = stage.getBoundingClientRect();
+  (e.clientX - r.left < r.width * .28) ? go(cur - 1, true) : forward(true);
+});
 addEventListener('keydown', e => {
-  if (['ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); forward(); }
-  else if (e.key === 'ArrowLeft') go(cur - 1);
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || cur < 0) return;
+  if (e.target.closest?.('button') && [' ', 'Enter'].includes(e.key)) return;
+  if (['ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); forward(true); }
+  else if (e.key === 'ArrowLeft') go(cur - 1, true);
   else if (e.key === 'p' || e.key === 'P') { auto = !auto; progress(); }
-  else if (e.key === 'r' || e.key === 'R') { const c = cur; cur = -1; slides[c].classList.remove('on'); go(0); }
+  else if (e.key === 'r' || e.key === 'R') { slides[cur].inert = true; slides[cur].classList.remove('on'); cur = -1; go(0, true); }
 });
 window.__wrapped = {go, forward, S, FILM, BEAT, BPM, t0: 0, errors: ERRORS, warnings: WARNINGS, draw: () => FX.draw(),
   get cur() { return cur; }, get beat() { return beat; }, get total() { return S.reduce((a, s) => a + s.ms, 0); }};

@@ -159,6 +159,33 @@ VOICE_BASE = ('apps', 'words', 'wpm', 'dictations', 'days')  # the cover and the
 TRIMMED = {'projects', 'hits', 'typos', 'misheard', 'swears', 'models', 'first_day', 'extras'}
 
 
+def described_art_keys(D, art):
+    """Keys used as meaningful illustrations by the selected cards in template.html."""
+    cards = set(D['lineup'])
+    copy = D['copy']
+
+    def embedded(key, fallback=None):
+        return key if isinstance(key, str) and key in art else fallback
+
+    keys = {key for card, key in [('whew', 'whew'), ('tokens', 'taximeter')] if card in cards}
+    if 'complicated' in cards:
+        key = (copy.get('complicated') or {}).get('art')
+        keys.add(key if key in ('die', 'flag', 'heartbreak') else 'flag')
+    if 'api_cost' in cards and (copy.get('api_cost') or {}).get('variant', 'fare') == 'fare':
+        keys.add('cash')
+    if 'archetype' in cards:
+        keys.add(embedded((copy.get('archetype') or {}).get('art'), embedded('archetype', 'fistbump')))
+    if 'projects' in cards:
+        keys.update(f'proj-{p["n"]}' for p in D['projects'])
+    if 'moonlighting' in cards:
+        count = sum(isinstance(v, (int, float)) and v >= 10 for v in (D.get('topics') or {}).values())
+        keys.update(f'topic-{i}' for i in range(1, min(5, count) + 1))
+    for w in D['wildcards']:
+        if w.get('id') in cards and w.get('primitive') in ('object', 'big_number'):
+            keys.add(embedded(w.get('art'), 'die' if w['primitive'] == 'object' else None))
+    return keys
+
+
 def deck_data(S, P, work):
     """Everything the lineup's cards draw, and nothing else (NEEDS). No folder names, no paths; codenames replace projects."""
     copy = P.get('copy') or {}
@@ -231,13 +258,25 @@ def deck_data(S, P, work):
             art[k] = b64(SKILL / 'assets' / 'art' / v['file'], 'image/webp')
     mine = dict(manifest_art(work))
     mine.update(P.get('art') or {})  # profile.json "art" wins over the manifest
+    custom = set()
     for k, rel in mine.items():
         p = art_file(work, rel)
         if is_image(p):
             art[k] = shrink(p, 720 if not k.startswith(('proj-', 'topic-')) else 480)
+            custom.add(k)
         else:
             print(f'warn  art.{k}: not a readable image, using house art')
     D['art'] = art
+    if custom:
+        descriptions = P.get('art_alt')
+        descriptions = descriptions if isinstance(descriptions, dict) else {}
+        # Null uses the renderer's contextual label, including when custom art replaces a house object.
+        alt = {}
+        for k in sorted(custom & described_art_keys(D, art)):
+            value = descriptions.get(k)
+            alt[k] = ' '.join(value.split()) or None if isinstance(value, str) else None
+        if alt:
+            D['art_alt'] = alt
     if P.get('portrait'):
         p = Path(P['portrait']).expanduser()
         p = p if p.is_absolute() else work / p
