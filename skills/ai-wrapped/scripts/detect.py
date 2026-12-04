@@ -149,25 +149,64 @@ def host():
     return 'unknown'
 
 
-def first_name():
-    """The cover name, read locally: the account's full name, else a git name that looks like a person's. None if unsure."""
-    full = ''
+def name_candidates():
+    """Where a person's name sits on this machine, read locally, no network, no credential files: the login account's
+    full name, then the name in git, Mercurial, Jujutsu and npm settings. [(source, text)], best source first."""
     if os.environ.get('AIW_NAME') is not None:  # tests and evals pin it, so a fixture never shows the real account name
-        full = os.environ['AIW_NAME']
-    elif sys.platform == 'darwin':
-        full = run(['id', '-F'])[1]
-    elif os.name != 'nt':
+        return [('pinned', os.environ['AIW_NAME'])]
+    out = []
+    if sys.platform == 'darwin':
+        rc, txt = run(['id', '-F'])
+        out.append(('account', txt if rc == 0 else ''))
+    elif os.name == 'nt':
+        user = os.environ.get('USERNAME') or ''
+        ps = shutil.which('powershell') or shutil.which('pwsh')
+        rc, txt = run([ps, '-NoProfile', '-Command', '(Get-LocalUser -Name $env:USERNAME).FullName']) if ps else (None, '')
+        if rc != 0 or not txt.strip():
+            rc, txt = run(['net', 'user', user]) if user else (None, '')
+            txt = next((l.split(None, 2)[-1] for l in txt.splitlines() if l.lower().startswith('full name')), '') if rc == 0 else ''
+        out.append(('account', txt))
+    else:
         try:
             import pwd
-            full = pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0]
+            out.append(('account', pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0]))
         except (ImportError, KeyError, OSError):
-            full = ''
-    if ' ' not in full.strip() and shutil.which('git'):
-        git = run(['git', 'config', '--global', 'user.name'])[1]
-        full = git if ' ' in git.strip() else full
-    word = (full.strip().split() or [''])[0]
-    return word[:1].upper() + word[1:] if word.replace('-', '').replace("'", '').isalpha() and 1 < len(word) < 20 else None
+            pass
+    for src, cmd in (('git', ['git', 'config', '--global', 'user.name']), ('hg', ['hg', 'config', 'ui.username']),
+                     ('jj', ['jj', 'config', 'get', 'user.name']), ('npm', ['npm', 'config', 'get', 'init-author-name'])):
+        if shutil.which(cmd[0]):
+            rc, txt = run([shutil.which(cmd[0])] + cmd[1:], timeout=5)
+            out.append((src, txt if rc == 0 else ''))
+    return out
 
+
+def pick_name(cands, login=''):
+    """(first name, source) or (None, None). A full name (two words or more) wins over a single word; a single word
+    counts only from the account and only when it is not just the login name. Emails, handles and digits never count."""
+    def words(t):
+        t = (t or '').split('<')[0].strip()  # "Sam Lee <their email>"
+        w = t.split()
+        ok = w and '@' not in t and all(x.replace('-', '').replace("'", '').replace('.', '').isalpha() for x in w)
+        return w if ok and 1 < len(w[0]) < 20 else []
+    cap = lambda w: w[:1].upper() + w[1:]
+    for src, t in cands:
+        w = words(t)
+        if len(w) >= 2 or (w and src == 'pinned'):
+            return cap(w[0]), src
+    for src, t in cands:
+        w = words(t)
+        if src == 'account' and len(w) == 1 and w[0].lower() != (login or '').lower():
+            return cap(w[0]), src
+    return None, None
+
+
+def first_name():
+    import getpass
+    try:
+        login = getpass.getuser()
+    except (KeyError, OSError, ImportError):
+        login = ''
+    return pick_name(name_candidates(), login)
 
 def deps():
     d = dict(python=platform.python_version(), zstd=can_read_zst(), node=bool(shutil.which('node')), ffmpeg=bool(shutil.which('ffmpeg')),
@@ -205,7 +244,8 @@ def main():
     ap.add_argument('--keep', action='store_true', help="don't move an earlier run aside")
     a = ap.parse_args()
     year = datetime.date.today().year if datetime.date.today().month > 1 else datetime.date.today().year - 1
-    res = dict(sources=[], long_tail=[], env=environment(), host=host(), deps=deps(), year=year, name=first_name())
+    res = dict(sources=[], long_tail=[], env=environment(), host=host(), deps=deps(), year=year)
+    res['name'], res['name_from'] = first_name()
     for key, label, kind, globs in SOURCES:
         s = stat_files(globs)
         if s:

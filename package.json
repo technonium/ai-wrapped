@@ -1,6 +1,6 @@
 {
   "name": "make-ai-wrapped",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Your year with AI, Spotify Wrapped style. Installs the AI Wrapped skill for your coding agent; everything is made on your machine and nothing is uploaded.",
   "bin": {
     "make-ai-wrapped": "bin/make-ai-wrapped.mjs"

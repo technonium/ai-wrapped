@@ -382,6 +382,8 @@ def block(work, n, done, f, after=''):
             w('No answers yet, so nothing was collected. Ask the kickoff questions first.')
         qs, intro, defaults = kickoff_text(D)
         w('Ask the user these questions, nothing else (plain words, no file names or tool names).')
+        w('Cover name: if you already know the user\'s first name (from your memory, their instructions or this chat), '
+          'use it in the intro and in "name" below. Mine is ' + (f'{D["name"]!r}, from their {D.get("name_from") or "settings"}' if D.get('name') else 'none ("You")') + '.')
         out += ask_block(qs, intro, 'Answer in one line, or say "go with your picks".')
         w('Then record: start from this command (my picks) and change only what their answers set:')
         w('  ' + record_cmd(work, 'kickoff', defaults))

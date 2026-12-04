@@ -291,6 +291,16 @@ def dialog_checks():
         check(f'{name}: the picks record, story is skip, no export yet', r.returncode == 0 and A.get('story') == 'skip'
               and A.get('export') is None and A.get('tone') == 'spicy', r.stdout[-200:] + r.stderr[-200:])
         shutil.rmtree(tmp, ignore_errors=True)
+    import detect
+    for cands, login, want in [
+        ([('account', 'Ravi Mehta'), ('git', 'technonium')], 'ravi', ('Ravi', 'account')),
+        ([('account', 'ravi'), ('git', 'Ravi Mehta')], 'ravi', ('Ravi', 'git')),
+        ([('account', ''), ('git', 'technonium'), ('npm', 'Sam Lee <their email>')], 'sam', ('Sam', 'npm')),
+        ([('account', 'Priya')], 'pk', ('Priya', 'account')),
+        ([('account', 'dev'), ('git', 'dev123'), ('hg', 'dev@localhost')], 'dev', (None, None)),
+        ([('account', "mary-jane o'neil")], 'mj', ('Mary-jane', 'account')),
+    ]:
+        check(f'name from {[c[0] for c in cands]} -> {want[0]}', detect.pick_name(cands, login) == want, detect.pick_name(cands, login))
     # the pick: list in chat, one dialog question, every set valid
     tmp = Path(tempfile.mkdtemp(prefix='aiw-pick-'))
     lineup = ['cover', 'tally', 'arc', 'night', 'swears', 'whew', 'summary']

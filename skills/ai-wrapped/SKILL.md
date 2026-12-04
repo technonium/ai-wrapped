@@ -116,8 +116,9 @@ what NEXT prints, nothing more: the intro line in chat, then one dialog round (o
 > 2. **Anything your year was about, or anything to keep out?** Find it in my history (recommended) · I'll type it
 
 What each answer or pick decides:
-- **Name:** read from this machine (the account's full name, else a git name that looks like a person's), else "You".
-  Said, not asked.
+- **Name:** the first name you already know (your memory, their instructions, this chat); else what `detect.py`
+  found locally (the login account's full name, then a person-like name in git, Mercurial, Jujutsu or npm settings);
+  else "You". Said, not asked: the opening line shows it, so a wrong one costs the user one sentence.
 - **Sources:** everything detected is in. With three or more coding agents where some are small, NEXT asks: the two
   to four they really lived in (recommended: cleaner charts, sharper story), or all. A discovered tool gets its own
   yes/no line ("Also found Nova, another AI agent. Include it?"). With a subset, leave out the `apps` card.
