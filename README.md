@@ -6,7 +6,11 @@
   <img src="https://raw.githubusercontent.com/technonium/ai-wrapped/main/examples/demo/ai-wrapped-grid.jpg" alt="Six AI Wrapped cards: cover, API bill, streak, top projects, swear curve, AI personality" width="720">
 </p>
 
-https://github.com/user-attachments/assets/8c0ed23f-3ec1-4626-8ffb-a19c78461fcc
+<p align="center">
+  <a href="#watch-the-film"><img src="https://raw.githubusercontent.com/technonium/ai-wrapped/main/examples/demo/ai-wrapped-film-poster.jpg" alt="Play the AI Wrapped film" width="360"></a>
+  <br>
+  <a href="#watch-the-film">▶ Watch the film (1:39)</a>
+</p>
 
 ## Make yours
 
@@ -37,6 +41,10 @@ It roasts your habits, gives your projects codenames and names your AI personali
 
 Reads history from Claude Code, Codex, Antigravity, Gemini CLI, OpenCode, Cursor, Kilo, Grok Build and any other
 agent it finds on your machine.
+
+## Watch the film
+
+https://github.com/user-attachments/assets/8c0ed23f-3ec1-4626-8ffb-a19c78461fcc
 
 ## Like it?
 
