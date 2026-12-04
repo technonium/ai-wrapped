@@ -32,7 +32,8 @@ def check(name, ok, detail=''):
 def env_for(home, **extra):
     e = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_DATA_HOME', 'GEMINI_CLI_HOME', 'OLLAMA_MODELS',
                                                            'HF_HOME', 'SSH_CONNECTION', 'SSH_TTY', 'CLAUDE_CODE_REMOTE', 'CODESPACES')}
-    e.update(HOME=str(home), AIW_SYSROOT=str(home), GIT_CONFIG_NOSYSTEM='1', **extra)  # system paths (/Applications, dict) come from the fixture too
+    e.update(HOME=str(home), AIW_SYSROOT=str(home), GIT_CONFIG_NOSYSTEM='1', AIW_NAME='Sam Lee')
+    e.update(extra)  # system paths (/Applications, dict) come from the fixture too
     return e
 
 
@@ -199,6 +200,8 @@ def main():
     check('probe refuses auth.json', 'refused' in r.stdout)
     print('\nthe run flow (next.py)')
     flow_checks(year)
+    print('\nquestions: few, in the dialog, chat as fallback (next.py)')
+    dialog_checks()
     print('\npictures: engines, fallback, checks (gen_art.py)')
     art_checks()
     print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
@@ -229,6 +232,87 @@ def flow_checks(year):
     r = run('gen_art.py', '--work', str(work), '--check', '--no-probe', env=env_for(home, CODEX_THREAD_ID='t', CODEX_SANDBOX='seatbelt', CODEX_SANDBOX_NETWORK_DISABLED='1'))
     check('inside Codex: own image tool, never a nested codex exec', 'host: codex' in r.stdout and 'USE rung 1' in r.stdout, r.stdout[:300])
     shutil.rmtree(work, ignore_errors=True)
+
+
+def rounds_of(text):
+    return [json.loads(l.split(' ', 2)[2]) for l in text.splitlines() if l.startswith('ROUND ')]
+
+
+def shape_ok(rounds):
+    """Fits every dialog we know: 1-3 questions a round, 2-3 options, short headers and labels, the recommended first."""
+    bad = []
+    for r in rounds:
+        if not 1 <= len(r) <= 3:
+            bad.append(f'{len(r)} questions in a round')
+        for x in r:
+            o = x['options']
+            if len(x['header']) > 12 or not x['question'].strip():
+                bad.append('header ' + x['header'])
+            if not 2 <= len(o) <= 3 or any(len(y['label']) > 40 or not y['description'].strip() for y in o):
+                bad.append('options of ' + x['header'])
+            if [y['label'].endswith('(Recommended)') for y in o] != [True] + [False] * (len(o) - 1):
+                bad.append('recommended of ' + x['header'])
+    return bad
+
+
+def dialog_checks():
+    """Ask once, little: names and the year always, agents only with a real choice; never roast, name, pictures, export."""
+    import tempfile
+    sys.path.insert(0, str(SCRIPTS))
+    import next as nx
+    agent = lambda k, mb: dict(key=k, label=k.title(), kind='agent', mb=mb)
+    cases = {
+        'duel': dict(sources=[agent('claude', 900), agent('codex', 700)], deps=dict(node=True, ffmpeg=True), name='Sam'),
+        'squad': dict(sources=[agent('claude', 900), agent('codex', 700), agent('cursor', 20), agent('opencode', 5)],
+                      deps=dict(node=True, ffmpeg=False, gh_logged_in=True, codex_chatgpt_login=True, agy_signed_in=True)),
+        'thin': dict(sources=[dict(key='chatgpt', label='ChatGPT export', kind='export', mb=3)], deps={}),
+        'inside-codex': dict(sources=[agent('codex', 300)], deps=dict(node=True, ffmpeg=True), host='codex', name='Ana'),
+    }
+    for name, D in cases.items():
+        qs, intro, defaults = nx.kickoff_text(D)
+        text = '\n'.join(nx.ask_block(qs, intro, 'x'))
+        rounds = rounds_of(text)
+        heads = [x['header'] for r in rounds for x in r]
+        check(f'{name}: dialog rounds fit every dialog', rounds and not shape_ok(rounds), shape_ok(rounds))
+        want = (['Agents'] if name == 'squad' else []) + ['Projects', 'Your year']
+        check(f'{name}: asks only {want}', heads == want, heads)
+        check(f'{name}: chat fallback and END YOUR TURN', 'CHAT version' in text and 'END YOUR TURN' in text and '  2. ' in text)
+        check(f'{name}: the picks are said, not asked', 'spicy roast' in intro and 'cover name ' + (D.get('name') or 'You') in intro
+              and ('ffmpeg' in intro) == (name == 'squad'), intro)
+        rec = dict(defaults)
+        for x in qs:
+            rec.update(x['options'][0]['set'])
+        check(f'{name}: the recommended answers are the defaults', rec == defaults, set(rec.items()) ^ set(defaults.items()) if False else '')
+        tmp = Path(tempfile.mkdtemp(prefix='aiw-ask-'))
+        (tmp / 'detect.json').write_text(json.dumps(D))
+        r = subprocess.run([sys.executable, str(SCRIPTS / 'next.py'), '--work', str(tmp), '--record', 'kickoff', json.dumps(defaults)],
+                           capture_output=True, text=True, env=dict(os.environ, AIW_NO_NEXT='1'))
+        A = json.loads((tmp / 'answers.json').read_text()) if (tmp / 'answers.json').exists() else {}
+        check(f'{name}: the picks record, story is skip, no export yet', r.returncode == 0 and A.get('story') == 'skip'
+              and A.get('export') is None and A.get('tone') == 'spicy', r.stdout[-200:] + r.stderr[-200:])
+        shutil.rmtree(tmp, ignore_errors=True)
+    # the pick: list in chat, one dialog question, every set valid
+    tmp = Path(tempfile.mkdtemp(prefix='aiw-pick-'))
+    lineup = ['cover', 'tally', 'arc', 'night', 'swears', 'whew', 'summary']
+    P = dict(lineup=lineup, pick=['cover', 'tally', 'night', 'whew', 'summary'])
+    (tmp / 'profile.json').write_text(json.dumps(P))
+    (tmp / 'answers.json').write_text(json.dumps(dict(asked=True)))
+    f = dict(A={}, D={}, S={}, P=P, preview_ready=True, stale_pick=False)
+    text = '\n'.join(nx.block(tmp, 7, False, f))
+    rounds = rounds_of(text)
+    check('pick: one dialog question, the list stays in chat', len(rounds) == 1 and len(rounds[0]) == 1 and not shape_ok(rounds)
+          and ' 1* cover' in text.replace('  ', ' '), shape_ok(rounds))
+    for line in text.splitlines():
+        if '"pick": [' in line and '→' in line:
+            v = json.loads(line.split('→', 1)[1])['pick']
+            r = subprocess.run([sys.executable, str(SCRIPTS / 'next.py'), '--work', str(tmp), '--record', 'pick', json.dumps(v)],
+                               capture_output=True, text=True, env=dict(os.environ, AIW_NO_NEXT='1'))
+            check(f'pick: "{line.split(chr(34))[1]}" records', r.returncode == 0, r.stdout[-200:])
+    for n in (4, 8):
+        f = dict(A={}, D={}, S={}, P=P, deck_ready=True)
+        b = '\n'.join(nx.block(tmp, n, False, f))
+        check(f'step {n} asks nothing', 'ASK NOW' not in b and 'No question here' in b, b[-200:])
+    shutil.rmtree(tmp, ignore_errors=True)
 
 
 def art_checks():

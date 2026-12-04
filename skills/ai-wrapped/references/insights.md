@@ -79,7 +79,7 @@ Fix each problem before you write the copy, not after.
 2. **Score each one** quickly on five questions: true (it traces), specific (only them), surprising, shareable (they'd
    post it), safe (nothing private or sensitive). A candidate that fails "true" or "safe" is out.
 3. **Write the best into `profile.insights`**, each `{"fact", "data_ref", "why"}`, with a `data_ref` that resolves in
-   `stats.json`. Eight or more on a normal year; the three strongest go to the story check.
+   `stats.json`. Eight or more on a normal year; the three strongest lead the deck.
 4. **Build the cards.** A candidate that a catalog card already shows sharpens that card's copy. One no card shows
    becomes a wildcard (`cards.md` → Wildcards) in the house style: a primitive (`big_number`, `ranked_list`, `curve`,
    `dot_grid`, `object` or `chips`), a house palette, the house voice, and its own picture with `"from"` pointing at the

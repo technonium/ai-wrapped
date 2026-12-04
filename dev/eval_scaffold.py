@@ -116,7 +116,8 @@ def main():
     home = build / a.fixture
 
     env = {'HOME': home, 'CLAUDE_CONFIG_DIR': home / '.claude', 'CODEX_HOME': home / '.codex',
-           'XDG_DATA_HOME': home / '.local' / 'share', 'AIW_SYSROOT': home, 'GIT_CONFIG_NOSYSTEM': '1'}
+           'XDG_DATA_HOME': home / '.local' / 'share', 'AIW_SYSROOT': home, 'GIT_CONFIG_NOSYSTEM': '1',
+           'AIW_NAME': 'Sam Lee'}
     if a.remote:
         env['SSH_CONNECTION'] = '203.0.113.7 52114 198.51.100.20 22'  # documentation-range addresses
     if a.codex:   # what Codex sets for a shell command inside its sandbox (no network); no image tool is offered

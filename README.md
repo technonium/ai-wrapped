@@ -18,11 +18,11 @@ Works in Claude Code, Codex, Gemini CLI, Cursor, OpenCode and other agents with 
 
 What happens:
 
-1. **A few quick questions:** your name, which agents to include, how hard to roast you, made-up or real project names.
+1. **Two or three quick questions:** made-up or real project names, anything your year was about, and which agents
+   when you use many. Everything else is picked for you and said up front; change any of it in one sentence.
 2. **Reading your agents, locally:** it counts your history on this computer. Nothing is uploaded.
-3. **A story check:** the three things that stood out in your year. Add something, or rule something out.
-4. **Pick your cards:** tap through a preview and keep the recommended cut, or add and drop cards.
-5. **Export:** the film, the share cards, or both, plus a caption ready to post.
+3. **Pick your cards:** tap through a preview and keep the recommended cut, or add and drop cards.
+4. **Export:** the film and the share cards, plus a caption ready to post.
 
 It roasts your habits, gives your projects codenames and names your AI personality.
 

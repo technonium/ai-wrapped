@@ -28,7 +28,7 @@ that, up to 25, only when the extra cards have real data worth showing; a thin y
 the pick, and a longer pick just makes a longer film. `check.py` errors only past 25.
 
 **Nothing eligible goes missing silently.** Every card in `stats.json → eligible` that is not in the long list goes in
-`profile.dropped` with a short reason ("data too thin", "repeats the streak card", "off-limits at the story check").
+`profile.dropped` with a short reason ("data too thin", "repeats the streak card", "kept out at the kickoff").
 The personal cards (`api_cost`, `moonlighting`, `swear_curve` or `clean_mouth`, `on_repeat`, `typos`) are what make it
 *their* Wrapped: drop one only with a real reason.
 

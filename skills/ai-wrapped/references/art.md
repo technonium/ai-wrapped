@@ -114,12 +114,8 @@ python3 SKILL/scripts/gen_art.py WORK/art/jobs.json --work WORK    # --engine co
 
 ### 4. Offer to set up Codex
 
-When rungs 1–3 can't draw and the user didn't turn the engines down, ask the user once (the kickoff may have asked already; `answers.art_setup`):
-
-> Do you have ChatGPT Plus or higher? I can set up Codex to draw your pictures: install it with
-> `npm i -g @openai/codex`, then you sign in with `codex login`.
-
-Record the answer with `next.py`. On yes, run the install yourself; the user signs in in their own terminal. Never sign
+Never a question mid-run. Only when the user asks for it ("set up Codex", "I have ChatGPT Plus"): record
+`--record art_setup yes`; Codex installs with `npm i -g @openai/codex` and they sign in with `codex login`. On yes, run the install yourself; the user signs in in their own terminal. Never sign
 in for them and never touch their credentials. Then run `--check` again: rung 2 tests it. On no, go down.
 
 ### 5. A stock photo in the house look

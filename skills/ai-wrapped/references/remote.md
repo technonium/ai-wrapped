@@ -59,8 +59,11 @@ prints `host:` with the agent it recognised (or `unknown`).
 
 - **Follow NEXT.** Every script ends with a NEXT block that says what to run or ask. This is what keeps the run the
   same on every agent; don't skip a step because your host works differently.
-- **No ask-the-user tool** (or one that works only in a planning mode, like Codex's `request_user_input`): send the
-  questions as short numbered lists in plain text as your whole message, and end your turn. Wait for the answer.
+- **Ask in a question dialog.** Most agents have a tool that shows the user a question with options to pick
+  (`AskUserQuestion`, `request_user_input` in Codex's normal mode too, `ask_user`, `question`; yours may have another
+  name). Search your tool list for it first if tools load on demand. Send each ROUND from NEXT as one call.
+- **No question dialog, or it is refused here:** send NEXT's CHAT version as your whole message and end your turn.
+  Wait for the answer.
 - **Running without questions** happens only when the user said so in words ("don't ask me anything") or it is an
   automated test. Record it at the kickoff with `"asked": false` and `"why_not"`; the receipt shows it. A host that runs
   non-interactively (`codex exec`, a script, CI) is not by itself a reason: never decide this on your own.

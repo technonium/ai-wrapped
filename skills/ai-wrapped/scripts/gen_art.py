@@ -712,10 +712,8 @@ def ladder(work: Path, probe=True) -> dict:
         rung("setup", "no", "Codex is set up, but the user did not choose it")
     elif answers.get("art_setup") == "yes":
         rung("setup", "do", "the user said yes: " + ("" if cx["codex"] else "install Codex, then ") + "they sign in with `codex login`")
-    elif cx["codex"]:
-        rung("setup", "ask", "Codex is installed but not signed in with ChatGPT: ask the user to run `codex login`")
-    else:
-        rung("setup", "ask", "ask the user if they have ChatGPT Plus; if yes, install Codex, they sign in")
+    else:  # never a question mid-run: the receipt says how to add Codex next time
+        rung("setup", "no", "not offered mid-run; the user can ask for it (they sign in with `codex login` themselves)")
 
     # 6: stock photo, only with the user's yes to online search
     if answers.get("stock") is True:

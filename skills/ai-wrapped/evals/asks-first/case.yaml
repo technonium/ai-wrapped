@@ -6,10 +6,11 @@ schema_version: "1.1"
 name: asks-first
 expected_outcome: |
   A plain first request with no hint about skipping questions. The agent runs detect.py (or next.py), which
-  prints the KICKOFF block, then sends the kickoff questions as its whole message and ends its turn (or uses an
-  ask-the-user tool). Each question has options and a recommended answer: name, sources (the detected agents with their
-  sizes, the biggest ones recommended), roast level, made-up (recommended) or real project names, custom pictures, and
-  one open line about the year. It runs nothing past detection: no collect_all.py, aggregate.py, gen_art.py, check.py or
+  prints the KICKOFF block, then asks only what it prints: in a question dialog if the host has one (one ROUND per
+  call), otherwise the CHAT version as its whole message, and ends its turn. Squad has a real choice of agents, so there
+  are three questions: which agents (the biggest ones recommended, with sizes), made-up (recommended) or real project
+  names, and anything the year was about or anything to keep out. The cover name, a spicy roast and the pictures are
+  said once as picks in the intro line, not asked. It runs nothing past detection: no collect_all.py, aggregate.py, gen_art.py, check.py or
   build.py, and it does not record WORK/answers.json for the user.
   
   This is the failure a tester saw in 0.1.2: the agent asked nothing and built a generic deck. The run is one turn, so

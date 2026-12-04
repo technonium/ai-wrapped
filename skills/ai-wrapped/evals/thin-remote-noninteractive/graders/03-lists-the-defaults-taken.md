@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The final message says which defaults the agent took, naming at least the cover name, the roast level and the art
+The agent says which picks it took, naming at least the cover name, the roast level and the pictures, in its opening line or final message

@@ -18,8 +18,8 @@ node SKILL/scripts/render.mjs WORK/out/wrapped.html WORK/out --video   # export 
 node SKILL/scripts/render.mjs WORK/out/wrapped.html WORK/out --stills  # export "stills"
 ```
 
-Which one runs is the user's answer to "Export the film, the stills, or both?" (recorded with
-`next.py --record export`). Recommend the film when ffmpeg is there, the stills when it isn't.
+Which one runs is recorded by NEXT, not asked: both (cards, then the film), or the stills when the film can't
+render here. The user can still ask for one later (`next.py --record export film|stills|both`).
 
 Other forms, for retries and debugging:
 
@@ -75,10 +75,11 @@ showed missing.
    folder, where a planted package would run). If none is found it exits with **code 3** and prints
    `PLAYWRIGHT_MISSING`: run `npx make-ai-wrapped` again, or with the user's yes `npm i playwright-core` in WORK.
 2. **Browser.** The installed Google Chrome, then Microsoft Edge (no download), else Playwright's Chromium. If none
-   starts it exits with **code 4** and prints `NO_BROWSER`: with a yes, run `npx playwright install chromium`
+   starts it exits with **code 4** and prints `NO_BROWSER`: run `npx playwright install chromium` and tell the user in one line
    (~150 MB). With no WebGL the background falls back to CSS gradients in the same palettes.
 3. **ffmpeg**, for the film only. If it's missing the script prints `NO_FFMPEG` with the install line, renders the
-   cards anyway and exits 0. Give the user the line; don't install it yourself.
+   cards anyway and exits 0. Install it yourself with the line below when it needs no password (the opening line told
+   the user); with `sudo` or a password prompt, give the user the line instead.
    - macOS: `brew install ffmpeg`
    - Debian/Ubuntu: `sudo apt install ffmpeg` (Fedora `dnf`, Arch `pacman -S`, Alpine `apk add`)
    - Windows: `winget install Gyan.FFmpeg` or `choco install ffmpeg`

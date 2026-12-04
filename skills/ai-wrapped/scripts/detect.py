@@ -149,6 +149,26 @@ def host():
     return 'unknown'
 
 
+def first_name():
+    """The cover name, read locally: the account's full name, else a git name that looks like a person's. None if unsure."""
+    full = ''
+    if os.environ.get('AIW_NAME') is not None:  # tests and evals pin it, so a fixture never shows the real account name
+        full = os.environ['AIW_NAME']
+    elif sys.platform == 'darwin':
+        full = run(['id', '-F'])[1]
+    elif os.name != 'nt':
+        try:
+            import pwd
+            full = pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0]
+        except (ImportError, KeyError, OSError):
+            full = ''
+    if ' ' not in full.strip() and shutil.which('git'):
+        git = run(['git', 'config', '--global', 'user.name'])[1]
+        full = git if ' ' in git.strip() else full
+    word = (full.strip().split() or [''])[0]
+    return word[:1].upper() + word[1:] if word.replace('-', '').replace("'", '').isalpha() and 1 < len(word) < 20 else None
+
+
 def deps():
     d = dict(python=platform.python_version(), zstd=can_read_zst(), node=bool(shutil.which('node')), ffmpeg=bool(shutil.which('ffmpeg')),
              git=bool(shutil.which('git')), gh=bool(shutil.which('gh')), codex=bool(shutil.which('codex')))
@@ -185,7 +205,7 @@ def main():
     ap.add_argument('--keep', action='store_true', help="don't move an earlier run aside")
     a = ap.parse_args()
     year = datetime.date.today().year if datetime.date.today().month > 1 else datetime.date.today().year - 1
-    res = dict(sources=[], long_tail=[], env=environment(), host=host(), deps=deps(), year=year)
+    res = dict(sources=[], long_tail=[], env=environment(), host=host(), deps=deps(), year=year, name=first_name())
     for key, label, kind, globs in SOURCES:
         s = stat_files(globs)
         if s:

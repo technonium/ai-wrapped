@@ -26,8 +26,16 @@ WHY_NOT = ('user said don\'t ask', 'automated test')
 EXPORTS = ('film', 'stills', 'both')
 AGENTS = ('claude', 'codex', 'gemini_cli', 'antigravity', 'opencode', 'kilo', 'cursor', 'grok')
 ALIAS = {'gemini': 'gemini_cli'}
-ASK_RULE = ("ASK NOW: use your ask-the-user tool if you have one (AskUserQuestion, ask_user, request_user_input, question). "
-            "If not, send these questions as your whole message and END YOUR TURN. Do not run anything else until the user answers.")
+ASK_RULE = ("ASK NOW, in a question dialog if you have one: any tool that shows the user a question with options to pick "
+            "(AskUserQuestion, request_user_input, ask_user, question, or one like them, whatever it is called). Look in "
+            "your tool list; if tools load on demand, search it for \"question\", \"ask\" or \"input\" first. Say the "
+            "intro line in chat, then send each ROUND as one dialog call with its questions as given: header, question, "
+            "and options (label and description) in order, the first one recommended; add any field your dialog requires (an "
+            "id, \"multiSelect\": false). If the dialog returns "
+            "before the user answers (the answer comes later as a new message), end your turn after opening it. Only if "
+            "you have no dialog, or it is refused here: send the CHAT version as your whole message and END YOUR TURN. "
+            "Run nothing else until every question is answered.")
+TYPED = '<typed>'
 ROLES = {1: ('a friendly app', 'short and plain'), 2: ('data engineer', 'quick'), 3: ('data analyst', 'deepest'),
          4: ('a friendly app', 'short'), 5: ('creative director and comedy writer', 'deep'), 6: ('art director', 'careful'),
          7: ('creative director', 'short'), 8: ('editor', 'quick'), 9: ('editor', 'quick')}
@@ -173,33 +181,35 @@ def check_ok(work, art=True):
 
 def film_ready(D):
     deps = D.get('deps') or {}
-    return bool(deps.get('ffmpeg') and deps.get('playwright') and deps.get('render_browser'))
+    ff = deps.get('ffmpeg') or shutil.which(os.environ.get('FFMPEG_PATH') or 'ffmpeg')
+    return bool(ff and deps.get('playwright') and deps.get('render_browser'))
 
 
 def autopilot(work):
-    """With "asked": false (the user said don't ask, or an automated test), the later check-ins take the recommended
-    answer instead of stopping. Returns one line per answer taken, so the agent can say so."""
+    """The story check and the export are never asked: they are recorded here. With "asked": false (the user said don't
+    ask, or an automated test) the pick takes the recommended cut too. Returns one line per answer taken that the
+    agent should mention."""
     notes = []
     for _ in range(4):
         n, done, f = state(work)
         A, P = f['A'], f['P']
-        if A.get('asked') is not False:
-            break
+        auto = A.get('asked') is False
         why = A.get('why_not') or 'no questions'
         if n == 4:
-            what, value, line = 'story', 'skip', 'no story check'
-        elif n == 7 and f.get('preview_ready'):
+            what, value, line = 'story', 'skip', ''
+        elif n == 7 and auto and f.get('preview_ready'):
             what, value, line = 'pick', P.get('pick') or [], f"took my recommended cut ({len(P.get('pick') or [])} cards)"
         elif n == 8 and f.get('deck_ready') and not A.get('export'):
-            value = 'film' if film_ready(f['D']) else 'stills'
-            what, line = 'export', f'export: {value} (recommended)'
+            value = 'both' if film_ready(f['D']) else 'stills'
+            what, line = 'export', f'export: {value} (recommended)' if auto else ''
         else:
             break
         try:
             record(work, what, json.dumps(value), quiet=True)
         except SystemExit:  # the recommended answer didn't validate: show the normal block instead
             break
-        notes.append(f'No questions this run ({why}): {line}. Say so in one line.')
+        if line:
+            notes.append(f'No questions this run ({why}): {line}. Say so in one line.')
     return notes
 
 
@@ -260,62 +270,84 @@ def header(n):
     return f'── NEXT · STEP {n}/9 · {role} · {effort} ──'
 
 
+def question(header, text, options):
+    """One dialog question: options are (label, description, set), the recommended one first."""
+    opts = [dict(label=l + (' (Recommended)' if k == 0 else ''), description=d, set=v) for k, (l, d, v) in enumerate(options)]
+    return dict(header=header, question=text, options=opts)
+
+
+def ask_block(qs, intro, chat_end=''):
+    """Print questions twice from one source: DIALOG ROUNDS (at most 3 a round) and the numbered chat fallback."""
+    rounds = [qs[k:k + 3] for k in range(0, len(qs), 3)]
+    L = [ASK_RULE, 'Intro line: ' + intro]
+    for k, r in enumerate(rounds, 1):
+        L.append(f'ROUND {k}/{len(rounds)} ' + json.dumps([dict(header=x['header'], question=x['question'],
+                 options=[dict(label=o['label'], description=o['description']) for o in x['options']]) for x in r],
+                 ensure_ascii=False))
+    L.append('CHAT version (only with no dialog):')
+    L.append('  ' + intro)
+    for k, x in enumerate(qs, 1):
+        opts = [o['label'].replace(' (Recommended)', '') + (' (recommended: ' if n == 0 else ' (') + o['description'] + ')'
+                for n, o in enumerate(x['options'])]
+        L.append(f'  {k}. {x["question"]} ' + ' · '.join(opts))
+    if chat_end:
+        L.append('  ' + chat_end)
+    L.append(f'Each answer sets ({TYPED} = the words they typed, in the dialog\'s "Other" box or in chat):')
+    for x in qs:
+        for o in x['options']:
+            L.append(f'  {x["header"]} · "{o["label"]}" → ' + json.dumps(o['set'], ensure_ascii=False))
+    return L
+
+
 def kickoff_text(D):
-    """The kickoff questions, filled from detect.json. Returns (question lines, defaults for the record command)."""
+    """Ask only what we can't work out ourselves (agents when there is a real choice, project names, the year); the
+    rest are said once in the intro as our picks. Returns (questions, intro, defaults for the record command)."""
     deps, host = D.get('deps') or {}, D.get('host') or 'unknown'
     agents = sorted([s for s in D.get('sources') or [] if s.get('kind') == 'agent'], key=lambda s: -(s.get('mb') or 0))
-    extras = [s for s in D.get('sources') or [] if s.get('kind') != 'agent']
-    L = ["I'll turn your AI history into a Wrapped: share cards, a short film and a deck to tap through. About 20 "
-         "minutes, and your history never leaves this machine. Answer in one line, or say \"go with your picks\"."]
-    L.append('1. Name on the cover? Your first name (recommended) · "You"')
     top = agents
     if len(agents) >= 3:
         big = agents[0].get('mb') or 1
         top = [a for a in agents if (a.get('mb') or 0) >= big * 0.1][:4]
         top = top if len(top) >= 2 else agents[:2]
     sized = lambda xs: ' + '.join(f"{a['label']} ({human_mb(a.get('mb'))})" for a in xs)
-    if not agents:
-        L.append('2. Which history? I found no coding agent here, only: ' + (', '.join(e['label'] for e in extras) or 'nothing') + '.')
-    elif top == agents:
-        L.append(f'2. Which agents? All of them: {sized(agents)} (recommended) · tell me any to leave out')
-    else:
-        rest = [a for a in agents if a not in top]
-        L.append(f"2. Which agents? {sized(top)} (recommended: where your year was) · All, also {', '.join(a['label'] for a in rest)}")
-    L.append('3. Roast level? Spicy (recommended) · Mild · Clean')
-    L.append('4. Project names on cards? Made-up (recommended: cards get shared) · My real names')
-    n = 5
     found = picture_engines(deps)
-    names = [ENGINE_NAMES[e] for e in found]
-    sent = ('only short object descriptions are sent to {}, never names or prompts; it uses your plan\'s picture '
-            'allowance, a few minutes')
     can_draw = bool(host in ('codex', 'antigravity') or found or deps.get('image_cli'))
+    name = D.get('name')
+    film = bool(deps.get('node') and not deps.get('ffmpeg'))
     if host in ('codex', 'antigravity'):
-        L.append(f'{n}. Custom pictures? Yes: {host.capitalize()} draws them in our style, free stock photos as backup '
-                 f'(recommended; {sent.format(host.capitalize())}) · Yes, no stock photos · No'); n += 1
-    elif len(found) == 2:
-        L.append(f'{n}. Custom pictures? {names[0]} draws them in our style, {names[1]} as backup (recommended; '
-                 f'{sent.format(" and ".join(names))}) · {names[1]} only · Free stock photos only, recoloured · No'); n += 1
+        pics = f'pictures drawn by {host.capitalize()} in our style'
     elif found:
-        L.append(f'{n}. Custom pictures? {names[0]} draws them in our style, free stock photos as backup (recommended; '
-                 f'{sent.format(names[0])}) · Free stock photos only, recoloured · No'); n += 1
+        pics = 'pictures drawn by ' + ENGINE_NAMES[found[0]] + (f' ({ENGINE_NAMES[found[1]]} as backup)' if found[1:] else '') + ' in our style'
     elif can_draw:
-        L.append(f'{n}. Custom pictures? Yes, with free stock photos as backup (only generic words go online; I recolour '
-                 'them) (recommended) · Yes, offline only · No'); n += 1
+        pics = 'custom pictures in our style'
     else:
-        L.append(f'{n}. Pictures: no drawing tool here. Set up Codex to draw them, stock photos as backup (recommended if '
-                 'you have ChatGPT Plus; you sign in yourself) · Free stock photos only (only generic words go online; I '
-                 'recolour them) · Neither, I draw simple ones'); n += 1
+        pics = 'free stock photos, recoloured in our style'
+    picks = [f'cover name {name or "You"}', 'a spicy roast', pics + ' (only short object descriptions go online, never names)']
     if deps.get('gh_logged_in'):
-        L.append(f'{n}. Add your GitHub activity? Yes (recommended) · No'); n += 1
-    if deps.get('node') and not deps.get('ffmpeg'):
-        L.append(f'{n}. The film needs a free tool called ffmpeg. Install it for you? Yes (recommended) · Skip the film'); n += 1
-    L.append(f'{n}. Anything your year was about? A launch, a new job, a move.')
+        picks.append('your GitHub activity')
+    if film:
+        picks.append('I install ffmpeg, a free tool the film needs')
+    qs = []
+    if agents and top != agents:
+        rest = [a for a in agents if a not in top]
+        qs.append(question('Agents', 'Which agents should the story cover?', [
+            ('Where your year was', sized(top), {'sources': [a['key'] for a in top]}),
+            ('All of them', 'Also ' + ', '.join(a['label'] for a in rest), {'sources': 'all'})]))
+    qs.append(question('Projects', 'Project names on the cards?', [
+        ('Made-up', 'Cards get shared; codenames still say what each project is', {'real_names': False}),
+        ('My real names', 'Tidied up, like "Recipe Box"', {'real_names': True})]))
+    qs.append(question('Your year', 'Anything your year was about, or anything to keep out?', [
+        ('Find it in my history', 'I find the story myself', {'focus': None}),
+        ("I'll type it", 'A launch, a new job, a move, or what to leave out', {'focus': TYPED})]))
+    intro = ("I'll turn your AI history into a Wrapped: share cards, a short film and a deck to tap through. About 20 "
+             "minutes, and your history stays on this machine. My picks: " + ', '.join(picks) + '. Say if you want any '
+             f'changed. {"Two" if len(qs) == 2 else "Three"} quick questions first:')
     sources = [a['key'] for a in top] if top and top != agents else 'all'
-    defaults = dict(asked=True, name=None, sources=sources, tone='spicy', real_names=False, art=True, stock=True,
-                    engines=found, art_setup=None if can_draw else 'yes', github=bool(deps.get('gh_logged_in')), focus=None)
-    if deps.get('node') and not deps.get('ffmpeg'):
+    defaults = dict(asked=True, name=name, sources=sources, tone='spicy', real_names=False, art=True, stock=True,
+                    engines=found, art_setup=None if can_draw else 'no', github=bool(deps.get('gh_logged_in')), focus=None)
+    if film:
         defaults['ffmpeg'] = 'install'
-    return L, defaults, (host if host in ('codex', 'antigravity') else found if found else can_draw)
+    return qs, intro, defaults
 
 
 ENGINE_NAMES = {'codex': 'Codex', 'agy': 'Antigravity'}
@@ -348,26 +380,13 @@ def block(work, n, done, f, after=''):
             return out
         if after == 'collect':
             w('No answers yet, so nothing was collected. Ask the kickoff questions first.')
-        L, defaults, can_draw = kickoff_text(D)
-        w('Send the user this message (plain words, no file names or tool names):')
-        out += ['  ' + x for x in L]
-        w(ASK_RULE)
-        w('When they answer, record it. Fill in their answers; "go with your picks" means the recommended ones, as below:')
+        qs, intro, defaults = kickoff_text(D)
+        w('Ask the user these questions, nothing else (plain words, no file names or tool names).')
+        out += ask_block(qs, intro, 'Answer in one line, or say "go with your picks".')
+        w('Then record: start from this command (my picks) and change only what their answers set:')
         w('  ' + record_cmd(work, 'kickoff', defaults))
-        w('sources: tool keys (claude, codex, gemini_cli, cursor...) or "all". tone: spicy, mild or clean. focus: their open answer or null.')
-        if isinstance(can_draw, str):  # inside Codex or Antigravity: its own tool draws
-            w('Pictures: option 1 = "art": true, "stock": true; option 2 = "art": true, "stock": false; option 3 = "art": false, "stock": false.')
-        elif isinstance(can_draw, list) and len(can_draw) == 2:
-            w(f'Pictures: option 1 = "engines": {json.dumps(can_draw)}, "stock": true; option 2 = "engines": {json.dumps(can_draw[1:])}, "stock": true; '
-              'option 3 = "engines": [], "stock": true; option 4 = "art": false, "engines": [], "stock": false.')
-        elif isinstance(can_draw, list):
-            w(f'Pictures: option 1 = "engines": {json.dumps(can_draw)}, "stock": true; option 2 = "engines": [], "stock": true; '
-              'option 3 = "art": false, "engines": [], "stock": false.')
-        elif can_draw:
-            w('Pictures: option 1 = "art": true, "stock": true; option 2 = "art": true, "stock": false; option 3 = "art": false, "stock": false.')
-        else:
-            w('Pictures: option 1 = "art_setup": "yes", "stock": true; option 2 = "art_setup": "no", "stock": true; '
-              'option 3 = "art_setup": "no", "stock": false. "art" stays true in all three.')
+        w('If they change a pick in words, set it too: "name", "tone" (spicy, mild or clean), "art": false and "engines": [] '
+          'for no pictures, "stock": false for no online photo search, "github": false.')
         w('Only if the user said in words not to ask: "asked": false, "why_not": "user said don\'t ask".')
         return out
     if n == 2:
@@ -381,6 +400,10 @@ def block(work, n, done, f, after=''):
             w('Collect the history the user chose (it reads their answers; add --chat FILE for any export file they gave you):')
         w('  ' + cmd('collect_all.py', work))
         w('It takes a minute or two on a big history. Tell the user one line, like "Reading your agents now."')
+        if A.get('ffmpeg') == 'install' and not film_ready(D) and not shutil.which('ffmpeg'):
+            w('While it runs, install ffmpeg for the film (the user already knows): macOS `brew install ffmpeg`, Windows '
+              '`winget install Gyan.FFmpeg`, Linux: the line in references/render.md. Never type a password: if it asks '
+              'for one or fails, skip it; the film becomes stills and the receipt says how to add it.')
         return out
     if n == 3:
         need = insights_needed(S)
@@ -392,16 +415,13 @@ def block(work, n, done, f, after=''):
         w(f'Then write {q(work / "profile.json")} with "run_id": "{S.get("run_id") or "(the run_id from stats.json)"}" and "insights": '
           f'{need} or more {{"fact", "data_ref", "why"}}. Each data_ref is a path that resolves in stats.json.')
         if A.get('focus'):
-            w('The user said their year was about: ' + json.dumps(A['focus']) + '. Test it as a hunch (topics.json), never invent it.')
+            w('The user said: ' + json.dumps(A['focus']) + '. What they want in is a hunch to test (topics.json), never '
+              'invented; anything they want kept out stays out.')
         w('Then run: ' + ' '.join([PY, q(HERE / 'next.py'), '--work', q(work)]))
         return out
-    if n == 4:
-        w('Pick your 3 strongest insights from profile.insights. Tell the user in plain words, no file names:')
-        w('  "Here\'s what stood out in your year: (1) ... (2) ... (3) ... Anything you want in, or anything off-limits?"')
-        w('"skip" is a fine answer.')
-        w(ASK_RULE)
-        w('Then record their words (or skip):')
-        w('  ' + record_cmd(work, 'story', 'their answer, in their words'))
+    if n == 4:  # older answers.json only: the story check is no longer asked
+        w('No question here. Record it and go on:')
+        w('  ' + record_cmd(work, 'story', 'skip'))
         return out
     if n == 5:
         if f.get('check_failed'):
@@ -409,14 +429,18 @@ def block(work, n, done, f, after=''):
             w('  ' + cmd('check.py', work))
             return out
         refs = SKILL / 'references'
+        w('Tell the user one line, not a question: two or three things that stood out (plain words), and that you are '
+          'writing the cards now.')
         w(f'Read {q(refs / "cards.md")}, {q(refs / "voice.md")} and {q(refs / "style.md")} (up to "Reference").')
         w(f'In profile.json write: "tone": "{A.get("tone", "spicy")}", "real_names": {json.dumps(bool(A.get("real_names")))}, codenames, archetype,')
         w('"lineup" (the long list for the preview, up to 25, only cards with real data), "pick" (your recommended cut, about 17),')
         w('"dropped" {card: reason} for every eligible card you left out, and copy for every card.')
         w('Invent 1-3 wildcards: cards our catalog lacks, each built on one insight ("from": its index), with its own "art" key and palette')
         w('(insights.md, cards.md). If none is worth it, say why in "dropped": {"wildcards": "..."}.')
+        if A.get('focus'):
+            w('From the kickoff: ' + json.dumps(A['focus']) + '. Keep out anything they named; note it in "dropped".')
         if A.get('story') and A['story'] != 'skip':
-            w('Honour the story check: ' + json.dumps(A['story']))
+            w('Honour what the user asked for: ' + json.dumps(A['story']))
         w('Then run: ' + cmd('check.py', work))
         return out
     if n == 6:
@@ -439,24 +463,26 @@ def block(work, n, done, f, after=''):
         w(f'Open {q(work / "out" / "preview.html")} for the user (open / xdg-open / start; skip on a remote machine). Then send:')
         if f.get('stale_pick'):
             w('(The lineup changed since their last pick, so ask again.)')
-        w('  the numbered list below with your recommended cut marked, and the private codename map (chat only, never a file),')
-        w('  then: "Reply in one line: looks good, drop 4 and 9, or add a card back."')
+        w('  the numbered list below with your recommended cut marked, and the private codename map (chat only, never a file).')
         out += ['  ' + x for x in pick_list(S, P)]
-        w(ASK_RULE)
-        w('Turn the reply into card ids (cover first, whew and summary last) and record it:')
-        w('  ' + record_cmd(work, 'pick', P.get('pick') or []))
+        lineup, cut = P.get('lineup') or [], P.get('pick') or []
+        every = ['cover'] + [c for c in lineup if c not in ('cover', 'whew', 'summary')] + ['whew', 'summary']
+        out += ask_block([question('Cards', 'Which cards go in your Wrapped?', [
+            (f'My {len(cut)} picks', 'The cards marked * in the list', {'pick': cut}),
+            (f'All {len(lineup)} cards', 'The whole long list', {'pick': every}),
+            ('Let me change it', 'Type it, like: drop 4 and 9, add 12 back', {'pick': TYPED})])],
+            'Here are your cards; the preview is open.', 'Reply in one line: looks good, drop 4 and 9, or add a card back.')
+        w('Turn a typed answer into card ids (cover first, whew and summary last) and record it:')
+        w('  ' + record_cmd(work, 'pick', cut))
         return out
     if n == 8:
         if not f.get('deck_ready'):
             w('Build the final deck from the user\'s pick:')
             w('  ' + cmd('build.py', work))
             return out
-        film_ok = film_ready(D)
-        w('Ask the user:')
-        w('  "Export the film, the stills, or both? ' + ('Film (recommended) · Stills · Both"' if film_ok else
-                                                         'Stills (recommended: the film needs a tool this machine does not have yet) · Film · Both"'))
-        w(ASK_RULE)
-        w('Record it: ' + record_cmd(work, 'export', 'film' if film_ok else 'stills'))
+        value = 'both' if film_ready(D) else 'stills'
+        w('No question here. Record it and go on:')
+        w('  ' + record_cmd(work, 'export', value))
         return out
     # 9
     deck, outdir = work / 'out' / 'wrapped.html', work / 'out'
@@ -526,8 +552,11 @@ def receipt(work):
     elif A.get('asked') is False:
         L.append(f"  Questions asked: ✗ ({A.get('why_not')})")
     else:
-        steps = [s for s in ('kickoff', 'story', 'pick', 'export') if rec.get(s)]
-        L.append(f"  Questions asked: ✓ ({', '.join(steps)})" + (' · story: skipped' if A.get('story') == 'skip' else ''))
+        steps = [s for s in ('kickoff', 'pick') if rec.get(s)]
+        L.append(f"  Questions asked: ✓ ({', '.join(steps)})")
+    if A:
+        L.append(f"  Picks: cover name {A.get('name') or 'You'} · roast {A.get('tone') or 'spicy'} · "
+                 f"{'real' if A.get('real_names') else 'made-up'} project names" + (' · GitHub' if A.get('github') else ''))
     found = [s['label'] for s in D.get('sources') or [] if s.get('kind') == 'agent']
     used = [t.get('label') or t.get('key') for t in S.get('tools') or []]
     L.append(f"  Sources: {', '.join(used) or 'none yet'}" + (f" ({len(used)} of {len(found)} agents found)" if found else ''))
@@ -555,6 +584,8 @@ def receipt(work):
     wild = {w.get('id') for w in P.get('wildcards') or [] if isinstance(w, dict)}
     L.append(f'  Cards in the long list: {len(lineup)}')
     L.append(f"  Cards shipped: {len(shipped)}" + (f" · export: {A['export']}" if A.get('export') else ''))
+    if A.get('export') == 'stills' and not film_ready(D):
+        L.append('  Film: not made here (it needs ffmpeg and a browser). Add them, then: next.py --record export both')
     L.append(f"  Wildcards: {len(wild)} written, {len([c for c in shipped if c in wild])} shipped")
     under = []
     cov = S.get('coverage') or {}
@@ -694,8 +725,10 @@ def record(work, what, raw, quiet=False):
     if what == 'kickoff':
         A.update({k: val for k, val in v.items()})
         A['version'] = 1
-        for k in ('story', 'pick', 'export'):
+        for k in ('pick', 'export'):
             A.setdefault(k, None)
+        if A.get('story') is None:
+            A['story'] = 'skip'
     else:
         if not A:
             fail('record the kickoff answers first.')
