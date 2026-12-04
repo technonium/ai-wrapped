@@ -147,7 +147,7 @@ def tweak(work):
 
 def required_art(S, P):
     """Picture keys the deck needs when custom art is on (check.py enforces the same list)."""
-    keys = ['archetype', 'whew'] + [f'proj-{i}' for i in range(1, min(5, len(S.get('projects') or [])) + 1)]
+    keys = ['archetype', 'whew'] + [f'proj-{i}' for i in range(1, min(8, len(S.get('projects') or [])) + 1)]  # the list's 5 and the wall's first row and a half
     if 'moonlighting' in (P.get('lineup') or []):
         n = sum(1 for v in (S.get('topics') or {}).values() if isinstance(v, (int, float)) and v >= 10)
         keys += [f'topic-{i}' for i in range(1, min(5, n) + 1)]
@@ -334,7 +334,7 @@ def kickoff_text(D):
             ('Where your year was', sized(top), {'sources': [a['key'] for a in top]}),
             ('All of them', 'Also ' + ', '.join(a['label'] for a in rest), {'sources': 'all'})]))
     qs.append(question('Projects', 'Project names on the cards?', [
-        ('Made-up', 'Cards get shared; codenames still say what each project is', {'real_names': False}),
+        ('Made-up', 'Cards get shared; names stay close, like "Budget App", brands swapped', {'real_names': False}),
         ('My real names', 'Tidied up, like "Recipe Box"', {'real_names': True})]))
     qs.append(question('Your year', 'Anything your year was about, or anything to keep out?', [
         ('Find it in my history', 'I find the story myself', {'focus': None}),

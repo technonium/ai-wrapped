@@ -123,8 +123,8 @@ What each answer or pick decides:
   to four they really lived in (recommended: cleaner charts, sharper story), or all. A discovered tool gets its own
   yes/no line ("Also found Nova, another AI agent. Include it?"). With a subset, leave out the `apps` card.
 - **Roast level:** `spicy`, said not asked; `mild` or `clean` when the user asks (`references/voice.md`).
-- **Project names:** asked every run. Made-up is recommended because cards get shared, and codenames still say what
-  each project is. Real → tidied real names ("recipe-box" → "Recipe Box"); also set `"real_names": true` in profile.
+- **Project names:** asked every run. Made-up is recommended because cards get shared; made-up titles still keep
+  the folder's plain words ("budget-app" → "Budget App") and swap only brand or client names. Real → tidied real names ("recipe-box" → "Recipe Box"); also set `"real_names": true` in profile.
 - **Pictures:** the best engine here draws them (Codex first, Antigravity as backup), free stock photos as backup;
   only short object descriptions leave the machine. "No pictures" → `"art": false`; "nothing online" → `"stock": false`.
 - **GitHub** is in when `gh` is logged in. **ffmpeg** missing: you install it during collection (`references/render.md`),
@@ -210,8 +210,9 @@ thin year ships fewer. The user decides at the pick.
 of your insights (`"from": <insight index>`), with its own `art` key and a `palette` that fits its mood. If none is
 worth it, say why in `dropped["wildcards"]`. A good wildcard is one number, one comparison, one line.
 
-**Codenames.** `aggregate.py` ranks the top 5 projects by active hours, then prompts. Each codename says what the
-project is, plus a twist, from its distinctive words and hint, so the owner knows it in a second (`voice.md`).
+**Codenames.** `aggregate.py` ranks projects by active hours, then prompts. Name every one the `projects` card shows
+(up to 16): the title stays close to the folder's own plain words so the owner knows it instantly; the twist goes in
+the hint (`voice.md`).
 
 Write codenames first (they unblock art), then the archetype, then the copy. Run
 `python3 SKILL/scripts/check.py --work WORK` and fix every ERROR; read every warning.

@@ -302,6 +302,9 @@ OUTSIDE = {'var', 'www', 'usr', 'local', 'opt', 'srv', 'data', 'root', 'workspac
 HOST = re.compile(r'^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|org|net|io|dev|xyz|sh)$', re.I)   # ghq / GOPATH: github.com/<owner>/<repo>
 
 
+PATHS = {}  # project key -> its folder on this machine (saved with the rows; aggregate.py reads the folder's own description)
+
+
 def project_key(cwd):
     """A path -> a short local project key. Never published; the agent gives it a codename and may show the user
     "codename <- key" in chat.
@@ -379,6 +382,8 @@ def _project_key(cwd, home_str):
             root = None
     if root is None and len(parts) >= 2 and low(0) in GROUPS:
         key = parts[:2]
+    if parts and full[len(full) - len(parts):] == parts:  # remember where the project lives (best effort)
+        PATHS.setdefault('/'.join(key), ('' if win else '/') + '/'.join(full[:len(full) - len(parts)] + key))
     return '/'.join(key)
 
 
@@ -420,6 +425,8 @@ def out_path(work, name):
 
 def save(work, name, data):
     p = out_path(work, name)
+    if isinstance(data, dict) and 'prompts' in data and PATHS:
+        data = dict(data, paths=dict(PATHS))
     with open(p, 'w', encoding='utf-8') as fh:
         json.dump(data, fh, separators=(',', ':'), default=str)
     os.chmod(p, 0o600)

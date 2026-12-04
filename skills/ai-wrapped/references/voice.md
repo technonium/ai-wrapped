@@ -72,28 +72,29 @@ the user didn't use.
 
 ## Codenames
 
-Each top project in summary.md's PRIVATE section gets a playlist-style `title` and a short `hint`. The rule: **what it
-is, plus a twist.** The owner should recognise the project in one second; a stranger should smile.
+Each project the `projects` card shows (summary.md's PRIVATE section, up to 16) gets a `title` and a short `hint`.
+The rule: **the title is the project's own name, made safe; the hint is the joke.** The owner must recognise every
+title instantly, the way they'd say it out loud ("my budget app"); a stranger should smile at the hint.
 
 1. **Work out what it is** from the folder name, its distinctive words and its hint: a budgeting app, a sleep tracker,
    a lunch bot, a personal website, a scraper.
-2. **Say it in other words** than the folder uses: a folder called `budget-app` becomes "Ledger", never "Budget".
-3. **Add one twist** from how it went: its months, hours, share of the year, late nights, a burst, a project that
-   never ended.
+2. **Keep the folder's plain words.** `budget-app` → "Budget App", `sleep-tracker-v2` → "Sleep Tracker",
+   `my-site` → "Personal Site". Swap only a word that names a brand, product, company, client or person
+   (`acme-crm` → "Client CRM", `zorbly` → "the habit app"): those are the words `check.py` blocks.
+3. **Put the twist in the hint**, from how it went: its months, hours, late nights, a burst, a project that never
+   ended.
 
-| What it is | Title | Hint |
+| Folder | Title | Hint |
 |---|---|---|
-| a budgeting app | Ledger Gremlin | counts every coffee, twice |
-| a recipe app | The Recipe App Nobody Ordered | shipping next week since March |
-| a sleep tracker | The Sleep App That Kept Me Up | built mostly after 2 a.m. |
-| a lunch-ordering bot | Lunch Bot, Overqualified | three weeks for one sandwich |
-| a personal website | Homepage Under Renovation | redesigned every month since June |
-| a price-watching scraper | Price Watcher on Night Shift | checks the shelves while you sleep |
-| a small browser game | Snake Game With a Plot | the side quest that ate August |
-| a weather app | Weather Report for Mars | it rains code |
+| budget-app | Budget App | counts every coffee, twice |
+| recipe-box | Recipe Box | shipping next week since March |
+| sleep-tracker | Sleep Tracker | built mostly after 2 a.m. |
+| lunch-bot | Lunch Bot | three weeks for one sandwich |
+| my-homepage | Personal Homepage | redesigned every month since June |
+| zorbly-scraper | Price Scraper | checks the shelves while you sleep |
 
-The failure to avoid is a mood title that could be any project: "Midnight Director", "The Extended Cut", "Back by
-Popular Demand", "Summer on Fast Forward". If the owner would ask "which one is that?", rewrite it.
+The failure to avoid is a clever title the owner can't place: "Velvet Thunder Protocol", "The Quiet Anthology",
+"Midnight Director". If the owner would ask "which one is that?", rewrite it closer to the folder name.
 
 At the pick, the chat shows the user privately "codename ← your folder" so they can confirm or rename; that map never
 goes in a file. Keep these out, because the codename is the only thing standing between the project and the public:

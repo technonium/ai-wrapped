@@ -84,6 +84,9 @@ data.ct{font:inherit;color:inherit}
 .row .art{width:18cqw;height:18cqw;border-radius:1cqw}
 .row .t{display:block;font-size:5.6cqw;font-weight:800;font-stretch:118%;letter-spacing:-.01em;line-height:1;color:var(--tint)}
 .row .s{display:block;font-size:3cqw;font-weight:400;opacity:.8;margin-top:1cqw;line-height:1.25}
+.row .shr{display:block;height:1.1cqw;margin-top:1.6cqw;border-radius:1cqw;background:rgb(242 239 232 / .1);overflow:hidden}
+.row .shr i{display:block;height:100%;border-radius:inherit;transform-origin:left;transition:scale .9s var(--ease) .2s}
+.row:not(.shown) .shr i{scale:0 1}
 .row .c{font-size:3.6cqw;font-weight:800;font-stretch:110%;text-align:right}
 .row.big{grid-template-columns:22cqw 1fr}
 .row.big .art{width:22cqw;height:22cqw}
@@ -112,6 +115,8 @@ data.ct{font:inherit;color:inherit}
 .hc .pk{position:absolute;width:2.6cqw;height:2.6cqw;margin:-1.3cqw 0 0 -1.3cqw;border-radius:50%;background:currentColor;box-shadow:0 0 0 .8cqw rgb(20 20 20 / .6)}
 .hlg{display:flex;justify-content:center;gap:5cqw;margin-top:9cqw;font-size:3.6cqw;font-weight:800}
 .hlg span{display:flex;align-items:center;gap:1.6cqw}.hlg i{width:5cqw;height:1.1cqw;border-radius:1cqw;background:currentColor}
+.hc .hb rect{transform-box:fill-box;transform-origin:50% 100%;transition:scale .5s var(--ease)}
+.hc .lay:not(.shown) .hb rect{scale:1 0}
 .hc .ax{position:absolute;left:0;right:0;bottom:-5cqw;display:flex;justify-content:space-between;font-size:2.5cqw;font-weight:700;opacity:.65}
 .dim{opacity:.32!important;filter:saturate(.3)!important}
 
@@ -359,6 +364,10 @@ data.ct{font:inherit;color:inherit}
 [data-id=api_cost] .shown .sw i,[data-id=api_cost] .shown.sw i{transform:none}
 [data-id=api_cost] .swl{display:flex;justify-content:space-between;margin-top:2.4cqw;font-size:3.6cqw;font-weight:800;text-align:left}
 [data-id=api_cost] .swl small{display:block;font-size:2.7cqw;font-weight:500;opacity:.7;margin-top:.6cqw}
+[data-id=top_models] .row .t{font-size:4.6cqw;overflow-wrap:anywhere}
+[data-id=top_models] .row{grid-template-columns:5cqw 11cqw 1fr auto}
+[data-id=top_models] .row .tb{width:11cqw;height:11cqw;border-radius:1cqw;display:grid;place-items:center;background:rgb(242 239 232 / .06);box-shadow:inset 0 0 0 .18cqw rgb(242 239 232 / .12)}
+[data-id=top_models] .row .tb .dot{width:4.6cqw;height:4.6cqw}
 [data-id=api_cost] .row .tb{width:18cqw;height:18cqw;border-radius:1cqw;display:grid;place-items:center;background:rgb(242 239 232 / .06);box-shadow:inset 0 0 0 .18cqw rgb(242 239 232 / .12)}
 [data-id=api_cost] .row .tb img{width:9cqw;height:9cqw;object-fit:contain}
 .rcpt .ty{text-align:center;margin-top:3cqw;font-size:2.8cqw;letter-spacing:.12em}
@@ -753,6 +762,13 @@ function hourCurve(L) {
     <div class="ax"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>11 pm</span></div></div>
     <div class="hlg">${L.map((l, k) => `<span data-in="${k + 1}" style="color:${ERA[k]}"><i></i>${l.label} · ${hr(l.pk)}</span>`).join('')}</div>`;
 }
+function hourBars(l) {
+  const mx = Math.max(...l.s) * 1.12 || 1, w = 100 / 24;
+  const bars = l.s.map((v, h) => `<rect x="${(h * w + w * .14).toFixed(2)}" y="${(52 - v / mx * 52).toFixed(2)}" width="${(w * .72).toFixed(2)}" height="${(v / mx * 52).toFixed(2)}" rx=".6" fill="var(--tint)" opacity="${h === l.pk ? 1 : .32}" style="transition-delay:${(h * .03).toFixed(2)}s"/>`).join('');
+  return `<div class="hc"><div data-in="1" class="lay"><svg class="hb" viewBox="0 0 100 52" preserveAspectRatio="none">${bars}</svg></div>
+    <div class="ax"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>11 pm</span></div></div>
+    <div class="hlg"><span data-in="1" style="color:var(--tint)"><i></i>${l.label} · ${hr(l.pk)}</span></div>`;
+}
 function lineChart(series, opts = {}) {
   const vals = series.map(s => s[1]), mx = Math.max(...vals) * 1.3 || 1, n = series.length;
   const pts = series.map((s, i) => [2 + i / Math.max(1, n - 1) * 96, 52 - s[1] / mx * 52]);
@@ -876,11 +892,23 @@ const pillsOf = names => `<div class="pills">${names.map(n => `<span>${esc(n)}</
 /* ranked list: header first, one row per beat */
 function listCard(o) {
   const rows = o.rows.slice(0, 5);
-  return {list: true, beats: [0, ...rows.map((_, i) => 700 + i * 500)], html: `
+  return {list: true, beats: [0, ...rows.map((_, i) => 700 + i * 500), ...(o.foot ? [900 + rows.length * 500] : [])], html: `
   <div class="list" data-in="0">
     <div class="hd"><div class="x h2">${o.title}</div>${o.cap ? `<div class="cap" style="margin-top:1.6cqw">${o.cap}</div>` : ''}</div>
-    ${rows.map((r, i) => `<div class="row" data-in="${i + 1}"><span class="i">${i + 1}</span>${r.art || `<div class="art" style="background:${r.col || 'var(--tint)'};opacity:.85"></div>`}<span class="t"${r.tcol ? ` style="color:${r.tcol}"` : ''}>${r.t}${r.s ? `<span class="s">${r.s}</span>` : ''}</span>${r.c != null ? `<span class="c">${r.c}</span>` : ''}</div>`).join('')}
+    ${rows.map((r, i) => `<div class="row" data-in="${i + 1}"><span class="i">${i + 1}</span>${r.art || `<div class="art" style="background:${r.col || 'var(--tint)'};opacity:.85"></div>`}<span class="t"${r.tcol ? ` style="color:${r.tcol}"` : ''}>${r.t}${r.s ? `<span class="s">${r.s}</span>` : ''}${r.bar != null ? `<span class="shr"><i style="width:${Math.max(2, r.bar).toFixed(1)}%;background:${r.barc || 'var(--tint)'}"></i></span>` : ''}</span>${r.c != null ? `<span class="c">${r.c}</span>` : ''}</div>`).join('')}
+    ${o.foot ? `<div class="sub" data-in="${rows.length + 1}" style="margin-top:3cqw;text-align:center">${o.foot}</div>` : ''}
   </div>`};
+}
+/* who led each month: "A until Nov, then B" only when the lead really changed and held (2+ months each side) */
+function modelLead() {
+  const M = Object.entries(D.models_by_month || {}).filter(([, v]) => v && v[0]).sort(), id = m => String(m).split(' · ').pop();
+  if (M.length < 3) return null;
+  const L = M.map(([k, v]) => [k, id(v[0])]); let i = L.length - 1;
+  while (i > 0 && L[i - 1][1] === L[i][1]) i--;
+  if (i === 0) return {same: L[0][1], n: L.length};
+  const prev = L[i - 1][1]; let j = i - 1; while (j > 0 && L[j - 1][1] === prev) j--;
+  if (L.length - i < 2 || i - j < 2) return null;
+  return {from: prev, to: L[i][1], until: Object.values(MON)[+L[i - 1][0].slice(5) - 1]};
 }
 
 /* ---------- the cards ---------- */
@@ -922,16 +950,18 @@ const CARDS = {
   ${legend(1)}
   <div data-in="2" class="sub">${C('arc', 'switch_note', 1) || C('arc', 'sub', 1) || def}</div>`}; },
 
- prime_time: () => { const E = eras(), h = D.hours || {};
-  const L = E || [{label: 'Your peak', s: h.overall || Array(24).fill(0), pk: h.peak || 0}];
-  const from = E ? E[0].pk : SO.peak_hour_from, to = E ? E[1].pk : SO.peak_hour_to;
-  const title = C('prime_time', 'headline') || (from != null && to != null && from !== to ? `Your prime time moved<br>${hr(from)} → ${hr(to)}.` : `Your prime time is ${hr(h.peak || 0)}.`);
+ prime_time: () => { const E = eras(), h = D.hours || {}, H = h.halves && h.halves.before && h.halves.after ? h.halves : null;
+  const halves = !E && H ? ['before', 'after'].map(k => ({label: esc(H[k].label), s: H[k].profile, pk: H[k].peak})) : null;
+  const two = E || halves, L = two || [{label: 'Your peak', s: h.overall || Array(24).fill(0), pk: h.peak || 0}];
+  const from = two ? two[0].pk : null, to = two ? two[1].pk : null, moved = from != null && to != null && from !== to;
+  const own = C('prime_time', 'headline'), claims = own && /mov|shift|→|->|drift|from .* to /i.test(own.replace(/<[^>]+>/g, ' '));
+  const title = (own && (moved || !claims) ? own : '') || (moved ? `Your prime time moved<br>${hr(from)} → ${hr(to)}.` : `Your prime time is ${hr(h.peak || 0)}.`);
   const tl = e => esc((e.tool || {}).label || '');
   const def = E ? (part(E[0].pk) !== part(E[1].pk) ? `${tl(E[0])} got your ${part(E[0].pk)}.<br><b>${tl(E[1])} got your ${part(E[1].pk)}.</b>` : `${tl(E[0])} had you at ${hr(E[0].pk)}.<br><b>${tl(E[1])} had you at ${hr(E[1].pk)}.</b>`)
     : D.late && D.late.n ? `<b>${fmt(D.late.n)}</b> prompts between midnight and 5 am.` : '';
-  return {f: 0, pal: 'violet', tint: '#FF9AD5', ms: 8400, beats: [0, 1300, 3000, 5200], opt: E ? 'B' : '', html: `
+  return {f: 0, pal: 'violet', tint: '#FF9AD5', ms: 8400, beats: [0, 1300, 3000, 5200], opt: two ? 'B' : '', html: `
   <div data-in="0" class="x h2">${title}</div>
-  <div style="width:100%;margin-top:4cqw">${hourCurve(L)}</div>
+  <div style="width:100%;margin-top:4cqw">${two ? hourCurve(L) : hourBars(L[0])}</div>
   <div data-in="3" class="sub" style="margin-top:2cqw">${C('prime_time', 'sub', 1) || def}</div>`}; },
 
  streak: () => { const s = D.streak, b = D.busiest || {};
@@ -941,13 +971,13 @@ const CARDS = {
   <div data-in="2"><div class="sub">${C('streak', 'headline', 1) || 'Longest relationship you had this year.'}</div>${b.prompts ? `<div class="fine" style="margin-top:2.4cqw">${C('streak', 'note') || `Busiest day: ${b.weekday} ${b.label}, ${fmt(b.prompts)} prompts.`}</div>` : ''}</div>`}; },
 
  /* projects: the wall from the still (when there are more than five), then the top five as a list */
- projects: () => { const row = (p, i) => `<div class="row" data-in="${(WALL ? 3 : 1) + i}"><span class="i">${i + 1}</span>${slotArt('proj-' + p.n, i, PALS[i % 4])}<span class="t">${esc(p.title)}${p.hint ? `<span class="s">${esc(p.hint)}</span>` : ''}${p.span ? `<span class="s" style="opacity:.6">${esc(p.span)}${p.share != null ? ` · ${p.share}% of your ${p.share_of}` : ''}</span>` : ''}</span></div>`;
+ projects: () => { const row = (p, i) => `<div class="row" data-in="${(WALL ? 3 : 1) + i}"><span class="i">${i + 1}</span>${slotArt('proj-' + p.n, i, PALS[i % 4])}<span class="t">${esc(p.title)}${p.hint ? `<span class="s">${esc(p.hint)}</span>` : ''}</span></div>`;
   const list = (b) => `<div class="list" data-in="${b}"><div class="hd x h2">${C('projects', 'headline') || `Your top ${TOPK} projects`}</div>${PROJ.slice(0, TOPK).map(row).join('')}</div>`;
   if (!WALL) return {f: 1, pal: 'infrared', tint: '#FF8A7A', ms: 7400, list: true, beats: [0, ...PROJ.slice(0, TOPK).map((_, i) => 700 + i * 600)], html: list(0)};
-  return {f: 1, pal: 'infrared', tint: '#FF8A7A', ms: 10000, fid: 'projects', beats: [0, 700, 3700, 4500, 5100, 5700, 6300, 6900], html: `
+  return {f: 1, pal: 'infrared', tint: '#FF8A7A', ms: 12400, fid: 'projects', beats: [0, 700, 6000, 6800, 7400, 8000, 8600, 9200], html: `
   <div class="stack">
     <div data-in="0" data-out="2" style="width:100%"><div class="x h2" style="margin-bottom:6cqw">${PROJ.length} projects kept you company</div>
-      <div class="wall" data-in="1">${PROJ.slice(0, 16).map((p, i) => slotArt('proj-' + p.n, i, PALS[i % 4], p.named ? esc(p.title) : '', '--fs:2.1cqw')).join('')}</div></div>
+      <div class="wall" data-in="1">${PROJ.slice(0, 16).map((p, i) => slotArt('proj-' + p.n, i, PALS[i % 4], esc(p.title), '--fs:2.1cqw')).join('')}</div></div>
     ${list(2)}
   </div>`}; },
 
@@ -1022,6 +1052,7 @@ const CARDS = {
   <div data-in="3" class="sub">${note}</div>`});
   if (v === 'strikethrough') return Object.assign(base, {html: `
   <div data-in="0"><div class="x h3">${kick}</div><div class="was">$${fmt(c.without_cache_round)}</div></div>
+  ${obj('cash', '34cqw', 1, 'mint')}
   <div data-in="1"><div class="num usd" style="margin-top:0">$${ct(c.total_round)}</div><div class="x h3">with caching</div></div>
   <div data-in="2" class="sub">${sub}</div>
   <div data-in="3" class="sub">${note}</div>`});
@@ -1071,7 +1102,7 @@ const CARDS = {
   <div data-in="2" class="sub">${C('time_machine', 'headline', 1) || `<b>${D.growth}×</b>. No notes.`}</div>`}; },
 
  letter: () => { const t = topTool() || {label: 'Your agent'}, body = String((CP.letter || {}).body || C('letter', 'headline') || '').split(/\n+/).filter(Boolean);
-  return {f: 1, pal: 'ember', tint: '#FFC07A', ms: 9400, beats: [0, 1400], html: `
+  return {f: 1, pal: 'ember', tint: '#FFC07A', ms: 9400, beats: [0, 700], html: `
   <div data-in="0" class="chat">
     <div class="chd"><i class="dot" style="background:${tcol(t)}"></i>${esc(t.label)}</div>
     <div class="ub">${C('letter', 'kicker') || 'say something nice'}</div>
@@ -1102,9 +1133,13 @@ const CARDS = {
     extra: L.length > 1 ? chipsOf(L.map(([k, v]) => [fmt((v['5h'] || 0) + (v.week || 0)), `times ${esc((byKey(k) || {label: k}).label)} said “come back later”`, tcol(byKey(k))])) : '',
     head: C('wall', 'headline', 1), sub: C('wall', 'sub', 1)}), {f: 3, pal: 'ember', tint: '#FF8A7A', ms: 7400}); },
 
- top_models: () => Object.assign(listCard({title: C('top_models', 'headline') || 'Your top models', cap: C('top_models', 'kicker') || 'by tokens',
-  rows: (D.models || []).slice(0, 5).map(([m, n]) => { const [tl, id] = m.includes(' · ') ? m.split(' · ') : ['', m], t = byLabel(tl);
-    return {t: esc(id), s: esc(tl), c: big(n), col: `linear-gradient(135deg,${t ? tdark(t) : '#333'},${tcol(t)})`}; })}), {f: 5, pal: 'indigo', tint: '#B9AEFF', ms: 7400}),
+ /* top_models: a chart, not pictures: each model's tool mark, its share of the top one as a bar, and who led when */
+ top_models: () => { const R = (D.models || []).slice(0, 5), top = (R[0] || [0, 1])[1] || 1, ld = modelLead();
+  const foot = C('top_models', 'sub', 1) || (ld && ld.from ? `<b>${esc(ld.from)}</b> led until ${ld.until}. Then <b>${esc(ld.to)}</b> took over.` : ld && ld.same ? `<b>${esc(ld.same)}</b> led all ${ld.n} months.` : '');
+  return Object.assign(listCard({title: C('top_models', 'headline') || 'Your top models', cap: C('top_models', 'kicker') || 'by tokens', foot,
+  rows: R.map(([m, n]) => { const [tl, id] = m.includes(' · ') ? m.split(' · ') : ['', m], t = byLabel(tl);
+    return {t: esc(id), s: esc(tl), c: big(n), bar: n / top * 100, barc: `linear-gradient(90deg,${t ? tdark(t) : '#555'},${tcol(t)})`,
+      art: `<span class="tb"><i class="dot" style="background:${tcol(t)}"></i></span>`}; })}), {f: 5, pal: 'indigo', tint: '#B9AEFF', ms: 7400 + (foot ? 1400 : 0)}); },
 
  screenshots: () => Object.assign(bigCard({kicker: C('screenshots', 'kicker') || 'Show, don’t tell', n: T.images, unit: 'images pasted into prompts',
   head: C('screenshots', 'headline', 1), sub: C('screenshots', 'sub', 1) || (SO.images_per_100 ? `<b>${fmt(SO.images_per_100)}</b> for every 100 prompts.` : '')}), {f: 2, pal: 'infrared', tint: '#FF8A7A', ms: 7000}),
@@ -1195,7 +1230,7 @@ const FILMSPEC = {
   api_cost:     {len: 12, at: [0, 3, 6, 8]},
   prime_time:   {len: 12, at: [0, 2, 4, 7]},
   streak:       {len: 12, at: [0, 1, 7]},
-  projects:     {len: 12, at: [0, 0, 6, 6, 6, 6, 6, 6]},
+  projects:     {len: 18, at: [0, 0, 10, 10, 10, 10, 10, 10]},
   github:       {len: 12, at: [0, 1, 6]},
   voice:        {len: 8,  at: [0, 1, 4]},
   complicated:  {len: 8,  at: [0, 2, 5]},
@@ -1368,16 +1403,16 @@ const kick = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classL
 const shake = () => kick(wrap, 'shk');
 const FILMHOOK = {
   archetype: (el, b) => { if (b === 1) shake(); },
-  /* projects: the wall from the still forms (a quick diagonal cascade) and then holds without moving. On beat 2.5 the
-     others dim; from beat 3 each top-5 cover blinks once, in rank order, half a beat apart. On beat 6 the five fly
+  /* projects: the wall from the still forms (a quick diagonal cascade) and then holds without moving, long enough to read
+     the names. On beat 5 the others dim; from beat 6 each top-5 cover blinks once, in rank order, half a beat apart. On beat 10 the five fly
      straight into their rows of the list. */
   projects: (el, b) => {
     const w = el.querySelector('.wall'); if (!w) return;
     const T = [...w.children], pk = pPicks();
     if (b === 0) {
       T.forEach((t, i) => { t.style.setProperty('--d', ((i % 4 + Math.floor(i / 4)) * .07).toFixed(2) + 's'); t.classList.toggle('ptop', pk.includes(i)); });
-      timers.push(setTimeout(() => w.classList.add('pdim'), 2.5 * BEAT));
-      pk.forEach((i, k) => timers.push(setTimeout(() => T[i].animate([{opacity: 1}, {opacity: .15}, {opacity: 1}, {opacity: .15}, {opacity: 1}], {duration: 380}), (3 + k * .5) * BEAT)));
+      timers.push(setTimeout(() => w.classList.add('pdim'), 5 * BEAT));
+      pk.forEach((i, k) => timers.push(setTimeout(() => T[i].animate([{opacity: 1}, {opacity: .15}, {opacity: 1}, {opacity: .15}, {opacity: 1}], {duration: 380}), (6 + k * .5) * BEAT)));
     }
     if (b === 2) {
       el.querySelectorAll('.list .row').forEach((r, k) => { r.style.setProperty('--r', k); const a = r.querySelector('.art'), t = T[pk[k]]; if (a && t) flip(el, a, t, 1.6 * BEAT, 'cubic-bezier(.65,0,.2,1)', k * .12 * BEAT); });
@@ -1456,7 +1491,9 @@ function progress() {
 }
 function forward() {
   const s = S[cur];
-  if (beat < s.beats.length - 1) { timers.forEach(clearTimeout); timers = []; for (let b = beat + 1; b < s.beats.length; b++) showBeat(slides[cur], b); return; }
+  if (beat < s.beats.length - 1) {   // a tap finishes the current stage; a card with stages (the projects wall) stops before the next one
+    const next = [...slides[cur].querySelectorAll('[data-out]')].map(n => +n.dataset.out).filter(b => b > beat + 1).sort((a, b) => a - b)[0];
+    timers.forEach(clearTimeout); timers = []; for (let b = beat + 1; b <= (next ? next - 1 : s.beats.length - 1); b++) showBeat(slides[cur], b); return; }
   go(cur + 1);
 }
 if (!FILM || params.has('manual')) stage.addEventListener('click', e => { const r = stage.getBoundingClientRect(); (e.clientX - r.left < r.width * .28) ? go(cur - 1) : forward(); });

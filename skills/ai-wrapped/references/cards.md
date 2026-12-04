@@ -66,9 +66,9 @@ an example only if it fits this person's data exactly; twenty decks with the sam
   tool led); otherwise the half-year drift. Never X from one and Y from the other.
 - **`streak`**: longest run of days (`streak.days/start/end/live`, `busiest`). Copy: `headline` ("The longest
   relationship you had this year."); if `live`, say it's still going; `note` the busiest day.
-- **`projects`**: top 5 projects as playlist titles (`projects[:5]`, ranked by active hours, then prompts; each row
-  shows its months and share of the year). Copy: codenames (`voice.md`): what each project is, plus a twist. The
-  titles are the joke; no headline.
+- **`projects`**: with more than 5 projects, a wall of up to 16 named tiles first, then the top 5 as a list (name and
+  hint only). Copy: codenames for every project shown (`voice.md`): the project's own name made safe, the twist in the
+  hint; no headline.
 - **`on_repeat`**: *Your top hits*: whole prompts sent 3+ times, plain words only (`hits`, `words`, `first_words`).
   Copy: `headline` (optional), `kicker`. Drop any hit that could be personal (`drop` below) rather than reword it.
 - **`complicated`**: *It's complicated.* "No" openers, interrupts, rejected tool calls (`pushback`). Copy: `headline`,
@@ -168,8 +168,8 @@ Write `WORK/profile.json`. `build.py` merges it with `stats.json`; `check.py` ve
   "lineup": ["cover", "tally", "arc", "prime_time", "sunday", "projects", "on_repeat", "swear_curve", "tokens", "archetype", "whew", "summary"],
   "pick": ["cover", "tally", "arc", "sunday", "projects", "on_repeat", "swear_curve", "archetype", "whew", "summary"],
   "dropped": {"streak": "repeats the Sunday card", "typos": "only two typos, both product names"},
-  "codenames": {"p1": {"title": "Ledger Gremlin", "hint": "counts every coffee, twice"},
-                "p2": {"title": "Lunch Bot, Overqualified", "hint": "three weeks for one sandwich"}},
+  "codenames": {"p1": {"title": "Budget App", "hint": "counts every coffee, twice"},
+                "p2": {"title": "Lunch Bot", "hint": "three weeks for one sandwich"}},
   "archetype": {"title": "Head of Night Shift", "line": "1,204 prompts after midnight. Your agent works nights because you do.", "habit": "late"},
   "copy": {
     "tally": {"headline": "812 hours. That's a part-time job you didn't apply for."},
@@ -181,8 +181,8 @@ Write `WORK/profile.json`. `build.py` merges it with `stats.json`; `check.py` ve
 }
 ```
 
-- **Codenames** are keyed by project id (`p1`...), never the folder name. Name the ones `projects` shows (usually 5)
-  and any you mention elsewhere; the rest roll into "Side Quests".
+- **Codenames** are keyed by project id (`p1`...), never the folder name. Name every project `projects` shows (up to
+  16; `check.py` errors on a gap) and any you mention elsewhere; the rest roll into "Side Quests".
 - **Copy slots:** `kicker` (any card), `headline` (all but `cover`, `projects`, `archetype`, `summary`), `sub`, `note`
   (small print: an estimate or caveat), `switch_note` (`arc`), `body` (`letter`), `variant` (`api_cost`). Other slots
   are ignored with a warning. Lengths: `voice.md`.

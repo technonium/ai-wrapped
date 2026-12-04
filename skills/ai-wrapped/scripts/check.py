@@ -15,7 +15,7 @@ Errors (must fix):
   the same eligibility for profile.pick and answers.pick (no minimum card count)
 - dropped: every eligible card left out of the lineup needs a reason in profile.dropped {card: reason}
 - copy: every card in the lineup or a pick that needs copy has it (a headline for most cards)
-- art (answers.art true): every required picture key (archetype, whew, proj-1..5, topic-1..k when moonlighting runs,
+- art (answers.art true): every required picture key (archetype, whew, proj-1..8, topic-1..k when moonlighting runs,
   each wildcard's own art key) has a WORK/art/manifest.json entry with a file that exists or a reason; every manifest
   entry has a known method; "library" needs a reason, "stock" a source and a license
 - codenames keyed by anything but the project ids p1, p2... from stats.json
@@ -212,6 +212,23 @@ def has(S, ref):
     return bool(ref)
 
 
+def model_lead(S):
+    """Who led the token count month by month: ('change', a, b, month) when the lead changed and held 2+ months on each
+    side, ('same', a) when one model led every month, None when it is unclear (the deck's modelLead says the same)."""
+    M = sorted((k, str(v[0]).split(' · ')[-1]) for k, v in (S.get('models_by_month') or {}).items() if v)
+    if len(M) < 3:
+        return None
+    i = len(M) - 1
+    while i > 0 and M[i - 1][1] == M[i][1]:
+        i -= 1
+    if i == 0:
+        return ('same', M[0][1])
+    j = i - 1
+    while j > 0 and M[j - 1][1] == M[i - 1][1]:
+        j -= 1
+    return ('change', M[i - 1][1], M[i][1], M[i - 1][0]) if len(M) - i >= 2 and i - j >= 2 else None
+
+
 def house_art():
     try:
         return set(json.load(open(SKILL / 'assets' / 'art' / 'index.json', encoding='utf-8')))
@@ -221,7 +238,7 @@ def house_art():
 
 def required_art(S, cards, wild):
     """Picture keys the deck needs when custom art is on (next.py lists the same keys)."""
-    keys = ['archetype', 'whew'] + [f'proj-{i}' for i in range(1, min(5, len(S.get('projects') or [])) + 1)]
+    keys = ['archetype', 'whew'] + [f'proj-{i}' for i in range(1, min(8, len(S.get('projects') or [])) + 1)]  # the list's 5 and the wall's first row and a half
     if 'moonlighting' in cards:
         n = sum(1 for v in (S.get('topics') or {}).values() if isinstance(v, (int, float)) and v >= 10)
         keys += [f'topic-{i}' for i in range(1, min(5, n) + 1)]
@@ -449,6 +466,17 @@ def main():
             continue
         if c == 'letter' and (copy.get(c) or {}).get('body'):
             continue  # the letter is all body
+        if c == 'prime_time':  # a move is drawn only from two tools' eras or the year's two halves (3+ hours apart)
+            h = S.get('hours') or {}
+            said = re.sub(r'<[^>]+>', ' ', str((copy.get(c) or {}).get('headline') or '')).lower()
+            if re.search(r'mov|shift|→|->|drift|from .* to ', said) and not h.get('halves') and len(h.get('eras') or []) < 2:
+                warn('copy.prime_time.headline says your peak moved, but there is no move to draw; the deck shows '
+                     '"Your prime time is X" with the 24-hour bars instead. Write the headline about the peak hour')
+        if c == 'top_models':  # "the lead changed in November" only when the monthly leaders say so
+            said = ' '.join(str(v) for v in (copy.get(c) or {}).values()).lower()
+            if re.search(r'\blead\b|took over|overtook|dethron|new (number one|no\. ?1|favou?rite)|switched to', said) and (model_lead(S) or ('',))[0] != 'change':
+                err('copy.top_models claims the lead changed, but stats.json models_by_month shows no lasting change '
+                    '(one model on top 2+ months, then another 2+ months). Write about the top model instead')
         if c == 'api_cost':  # the dollar figure is the hero (from stats.json); the copy is kicker + sub (+ note)
             api_cost_checks(copy.get(c) or {}, S.get('cost') or {}, err, warn)
             continue
@@ -467,6 +495,12 @@ def main():
             err(f'codenames entry #{i}: key must be a project id (p1, p2...) from stats.json, never the folder name')
         if not isinstance(v, dict) or not v.get('title'):
             err(f'codenames.{k} needs a title')
+    if 'projects' in cards:  # the wall shows up to 16 tiles, each labelled; an unnamed one would read "Side Quest"
+        shown = [pj['id'] for pj in (S.get('projects') or [])[:16] if 'id' in pj]
+        miss = [k for k in shown if not ((prof.get('codenames') or {}).get(k) or {}).get('title')]
+        if miss:
+            err(f"codenames missing for {', '.join(miss)}: the projects card names every project it shows ({len(shown)}), "
+                'read their words in summary.md and give each a title')
     titles = [(v.get('title', '').split() or [''])[0].lower() for v in (prof.get('codenames') or {}).values() if isinstance(v, dict) and v.get('title')]
     dup = {t for t in titles if titles.count(t) > 1 and t != 'the'}
     if dup:
@@ -489,7 +523,7 @@ def main():
     for path, text in strings(prof):
         if path in ('tone', 'name', 'portrait', 'run_id') or path.startswith(('lineup', 'pick', 'art.', 'copy.on_repeat.drop')) or path.endswith(('.primitive', '.data_ref', '.id', '.art', '.palette')) or '.data_ref[' in path:
             continue
-        leak_scan(text, path, hard, soft, err, warn)
+        leak_scan(text, path, hard, () if path.startswith('codenames.') and path.endswith('.title') else soft, err, warn)
         if SWEAR.search(text):
             err(f'{path}: unbleeped swear')
         if tone == 'clean' and BLEEPED.search(text):

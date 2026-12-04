@@ -93,7 +93,8 @@ def main():
     work = FIX / 'squad' / '.ai-wrapped' / str(year)
     S = json.loads((work / 'stats.json').read_text())
     old_style = dict(name='Sam', tone='spicy', lineup=['cover', 'tally', 'projects', 'whew', 'summary'],
-                     codenames={'p1': dict(title='Soup Season', hint='a pantry app that became a lifestyle')},
+                     codenames={'p1': dict(title='Soup Season', hint='a pantry app that became a lifestyle'),
+                                **{f'p{i}': dict(title=t, hint='a side project') for i, t in enumerate(['Quiz Night', 'Garden Planner', 'Tide Clock', 'Map Sketcher', 'Note Shelf', 'Bus Times', 'Kite Logger', 'Pixel Pond', 'Rain Gauge', 'Card Sorter', 'Fern Index', 'Loop Pedal', 'Star Chart', 'Word Mill', 'Ink Well'][:len(S['projects'][:16]) - 1], 2)}},
                      archetype=dict(title='Head of Night Shift', line='Late again.', habit='late'),
                      copy=dict(tally=dict(headline=f"{S['totals']['prompts']:,} prompts. Busy year."), whew=dict(headline='Whew.')))
     # a valid 0.1.3 profile: this run's run_id, 8 insights that point into stats.json, a reason for every card left out
@@ -123,6 +124,8 @@ def main():
         ('made-up number', lambda p: p['copy']['whew'].update(headline='98,765 reasons.'), 'not found in stats.json'),
         ('real folder as codename key', lambda p: p['codenames'].update({'moonbase': dict(title='X')}), 'key must be a project id'),
         ('ineligible card', lambda p: p['lineup'].insert(1, 'github'), "card 'github' is not eligible"),
+        ('a wall project without a name', lambda p: p['codenames'].pop('p2'), 'codenames missing for p2'),
+        ('a lead change the months do not show', lambda p: (p['lineup'].insert(1, 'top_models'), p['copy'].update(top_models=dict(headline='The lead changed in November.'))), 'claims the lead changed'),
         ('bad wildcard ref', lambda p: (p.setdefault('wildcards', []).append(dict(id='w', primitive='big_number', data_ref='nope.x', headline='Hi')),
                                         p['lineup'].insert(1, 'w')), "data_ref 'nope.x' not found"),
         ('stale run_id', lambda p: p.update(run_id='0000000'), 'written for other data'),

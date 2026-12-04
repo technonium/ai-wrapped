@@ -150,7 +150,7 @@ NEEDS = {
     'chat_year': ['extras.chat'],
     'apps': ['extras.apps'],
     'wall': ['limits'],
-    'top_models': ['models'],
+    'top_models': ['models', 'models_by_month'],
     'screenshots': ['standout'],
     'typos': ['typos', 'misheard'],
     'summary': ['tokens', 'streak', 'extras.local_models', 'extras.apps'],  # top projects and hits only when their cards ran

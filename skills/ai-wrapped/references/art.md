@@ -15,7 +15,8 @@ Every key below gets a picture made for this person. `gen_art.py --missing --wor
   "Professional Second-Guesser").
 - **`whew`:** this person at the end of their year, from their top habit (a laptop asleep on a pile of takeout boxes,
   a desk lamp left on at dawn).
-- **`proj-1` … `proj-5`**: the `projects` card and the summary thumbnails, one per codename (up to 5).
+- **`proj-1` … `proj-8`**: the `projects` card (list and wall) and the summary thumbnails, one per codename (up to 8;
+  wall tiles 9-16 use house art with their name).
 - **`topic-1` …** for the `moonlighting` rows, when that card is in the lineup.
 - **Each wildcard's own `art` key**, when the wildcard is in the lineup.
 - **Fixed, never briefed:** the cover band, `flag` / `die` / `heartbreak` (complicated), `taximeter` (tokens), `cash`
