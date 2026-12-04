@@ -6,6 +6,8 @@
   <img src="https://raw.githubusercontent.com/technonium/ai-wrapped/main/examples/demo/ai-wrapped-grid.jpg" alt="Six AI Wrapped cards: cover, API bill, streak, top projects, swear curve, AI personality" width="720">
 </p>
 
+https://github.com/user-attachments/assets/8c0ed23f-3ec1-4626-8ffb-a19c78461fcc
+
 ## Make yours
 
 Paste this into your coding agent:
